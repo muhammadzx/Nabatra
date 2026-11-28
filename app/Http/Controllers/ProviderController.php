@@ -1,0 +1,261 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use App\Models\ProviderProfile;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Services\Catalog;
+use App\Services\DatabaseUploads;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class ProviderController extends Controller
+{
+    public function application(Request $request, ?string $type = null)
+    {
+        abort_if($type && ! in_array($type, ['business', 'guide', 'pending', 'rejected'], true), 404);
+
+        return view('jordan.live.apply', [
+            'type' => $type, 'profile' => $request->user()?->providerProfile,
+            'categories' => Catalog::categories('provider')->get(),
+        ]);
+    }
+
+    public function apply(Request $request)
+    {
+        $data = $request->validate([
+            'provider_type' => 'required|in:business,guide', 'business_name' => 'required|string|max:100',
+            'category_id' => 'nullable|integer', 'description' => 'required|string|max:1500', 'experience_years' => 'nullable|integer|between:0,80',
+            'governorate' => 'required|string|max:100', 'license_number' => 'required|string|max:100',
+            'license_expiry_date' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'license' => 'required|file|mimes:pdf,png,jpg,jpeg|max:5120',
+        ]);
+        if (isset($data['category_id'])) {
+            Catalog::categories('provider')->findOrFail($data['category_id']);
+        }
+        unset($data['license']);
+        DB::transaction(function () use ($request, $data) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
+            $profile = $user->providerProfile()->firstOrNew();
+            if ($profile->exists && $profile->verification_status !== 'rejected') {
+                throw ValidationException::withMessages(['license' => 'Your account already has an application.']);
+            }
+            $previous = $profile->license_path;
+            $file = DatabaseUploads::store($request->file('license'), 'provider-licenses');
+            $profile->fill($data + ['license_path' => $file, 'verification_status' => 'pending',
+                'rejection_reason' => null, 'reviewed_by' => null, 'reviewed_at' => null])->save();
+
+            if ($previous) {
+                DatabaseUploads::delete($previous);
+            }
+        });
+
+        return redirect()->route('provider.apply', 'pending')->with('message', 'Your application was submitted.');
+    }
+
+    public function license(Request $request, ProviderProfile $profile)
+    {
+        abort_unless($request->user()->role === 'admin' || $profile->user_id === $request->user()->id, 404);
+        return DatabaseUploads::response($profile->license_path, download: true);
+    }
+
+    public function index(Request $request, string $tab = 'overview')
+    {
+        $profile = $this->profile($request);
+        $bookings = Booking::where('record_type', 'booking')
+            ->whereHas('service', fn ($query) => $query->where('provider_id', $profile->id));
+        $data = match ($tab) {
+            'overview' => ['records' => (clone $bookings)->latest()->limit(5)->get(), 'counts' => [
+                'Published services' => $profile->services()->where('status', 'active')->count(),
+                'Upcoming bookings' => (clone $bookings)->where('status', 'confirmed')->where('end_at', '>', now())->count(),
+                'Gross revenue (JOD)' => number_format((float) (clone $bookings)->where('status', '!=', 'cancelled')->sum('total_price'), 3),
+            ]],
+            'profile', 'settings' => [],
+            'services' => ['records' => $profile->services()->latest()->get(), 'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->get()],
+            'resources' => ['records' => $profile->resources()->with('service')->latest()->get(), 'services' => $profile->services()->get()],
+            'availability' => ['records' => $profile->availabilityRules()->where('is_deleted', false)->with(['service', 'resource'])->latest()->get(),
+                'services' => $profile->services()->get(), 'resources' => $profile->resources()->get()],
+            'coverage' => $profile->provider_type === 'guide'
+                ? ['places' => Catalog::destinations()->get(), 'covered' => $profile->destinationAssignments()->where('is_active', true)->where('is_deleted', false)->pluck('destination_id')->all(),
+                    'languages' => $profile->languages()->where('is_active', true)->where('is_deleted', false)->pluck('language_code')->all()] : abort(404),
+            'bookings', 'calendar' => ['records' => $bookings
+                ->when($tab === 'calendar' && preg_match('/^\d{4}-\d{2}$/D', $request->input('month', '')),
+                    fn ($query) => $query->where('start_at', 'like', $request->input('month').'-%'))
+                ->orderByDesc('start_at')->paginate(15)->withQueryString()],
+            'reviews' => ['records' => \App\Models\Review::whereHas('booking.service', fn ($query) => $query->where('provider_id', $profile->id))
+                ->where('status', 'published')->with('booking')->latest()->paginate(15)],
+            'wallet' => ['records' => $profile->transactions()->where(function ($query) {
+                $query->where('transaction_type', '!=', 'objection')->orWhere('status', '!=', 'submitted');
+            })->with('booking')->latest()->paginate(20), 'counts' => $this->wallet($profile)],
+            'notifications' => ['records' => $request->user()->notifications()->latest()->paginate(15)],
+            default => abort(404),
+        };
+
+        return view('jordan.live.provider', $data + compact('tab', 'profile'));
+    }
+
+    public function save(Request $request, string $kind, ?int $id = null)
+    {
+        $profile = $this->profile($request);
+        DB::transaction(function () use ($request, $profile, $kind, $id) {
+            $locked = ProviderProfile::lockForUpdate()->findOrFail($profile->id);
+            abort_unless($locked->verification_status === 'approved', 403);
+            match ($kind) {
+                'profile' => $locked->update($request->validate([
+                    'business_name' => 'required|string|max:100', 'description' => 'nullable|string|max:1500', 'governorate' => 'required|string|max:100',
+                    'address' => 'nullable|string|max:150', 'contact_email' => 'nullable|email|max:150', 'contact_phone' => 'nullable|string|max:30',
+                    'website_url' => 'nullable|url:https|max:255', 'menu_url' => 'nullable|url:https|max:255', 'experience_years' => 'nullable|integer|between:0,80',
+                ])),
+                'services' => $this->service($request, $locked, $id),
+                'resources' => $this->resource($request, $locked, $id),
+                'availability' => $this->availability($request, $locked, $id),
+                'coverage' => $this->coverage($request, $locked),
+                default => abort(404),
+            };
+        }, 3);
+
+        return back()->with('message', 'Changes saved.');
+    }
+
+    private function service(Request $request, ProviderProfile $profile, ?int $id): void
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:150', 'description' => 'required|string|max:1500', 'category_id' => 'required|integer',
+            'destination_id' => 'nullable|integer', 'service_type' => $profile->provider_type === 'guide' ? 'required|in:guide' : 'required|in:hotel,camp,guesthouse,restaurant,activity',
+            'price' => 'required|numeric|between:0,999999', 'pricing_type' => 'required|in:person,group,night,day,hour,booking',
+            'booking_type' => 'required|in:resource,appointment,capacity,full_day', 'max_participants' => 'required|integer|between:1,100',
+            'duration_minutes' => 'required|integer|between:15,1440', 'requirements' => 'nullable|string|max:1000', 'status' => 'required|in:active,inactive',
+        ]);
+        Catalog::categories('service')->findOrFail($data['category_id']);
+        if (isset($data['destination_id'])) {
+            Catalog::destinations()->findOrFail($data['destination_id']);
+        }
+        $validType = match ($data['service_type']) {
+            'hotel', 'camp', 'guesthouse' => $data['booking_type'] === 'resource' && $data['pricing_type'] === 'night',
+            'restaurant' => $data['booking_type'] === 'resource' && $data['pricing_type'] === 'booking',
+            'guide' => $data['booking_type'] === 'full_day' && $data['pricing_type'] === 'day',
+            'activity' => in_array($data['booking_type'], ['appointment', 'capacity'], true) && in_array($data['pricing_type'], ['person', 'group', 'hour', 'booking'], true),
+        };
+        if (! $validType) {
+            throw ValidationException::withMessages(['booking_type' => 'Select the booking model and pricing unit appropriate for this service type.']);
+        }
+        $row = $id ? $profile->services()->findOrFail($id) : $profile->services()->make();
+        $row->fill($data)->save();
+    }
+
+    private function resource(Request $request, ProviderProfile $profile, ?int $id): void
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:150', 'description' => 'nullable|string|max:1000', 'service_id' => 'nullable|integer',
+            'resource_type' => 'required|in:room,table,tent,vehicle', 'resource_number' => 'nullable|string|max:80',
+            'capacity' => 'required|integer|between:1,100', 'price' => 'required|numeric|between:0,999999',
+            'status' => 'required|in:active,inactive', 'beds_count' => 'nullable|integer|between:1,30',
+            'vehicle_brand' => 'nullable|string|max:80', 'vehicle_model' => 'nullable|string|max:80',
+            'vehicle_year' => 'nullable|integer|between:1900,2100', 'luggage_capacity' => 'nullable|integer|between:0,100',
+            'has_air_conditioning' => 'nullable|boolean',
+        ]);
+        $vehicle = $data['resource_type'] === 'vehicle';
+        if ($vehicle) {
+            if (isset($data['service_id']) || $profile->provider_type !== 'guide'
+                || $profile->resources()->where('resource_type', 'vehicle')->when($id, fn ($q) => $q->whereKeyNot($id))->exists()) {
+                throw ValidationException::withMessages(['resource_type' => 'A guide may have one optional vehicle attached to their profile.']);
+            }
+        } else {
+            $service = $profile->services()->findOrFail($data['service_id'] ?? 0);
+            $valid = match ($data['resource_type']) {
+                'table' => $service->service_type === 'restaurant',
+                'room' => in_array($service->service_type, ['hotel', 'guesthouse', 'camp'], true),
+                'tent' => $service->service_type === 'camp',
+            };
+            abort_unless($valid, 422, 'This resource type does not belong to the selected service.');
+        }
+        $row = $id ? $profile->resources()->findOrFail($id) : $profile->resources()->make();
+        $row->fill($data + ['price_mode' => $vehicle ? 'adds' : 'replaces'])->save();
+    }
+
+    private function availability(Request $request, ProviderProfile $profile, ?int $id): void
+    {
+        $data = $request->validate([
+            'service_id' => 'required|integer', 'resource_id' => 'nullable|integer', 'availability_type' => 'required|in:recurring,specific_date',
+            'day_of_week' => 'required_if:availability_type,recurring|nullable|integer|between:0,6',
+            'available_date' => 'required_if:availability_type,specific_date|nullable|date_format:Y-m-d',
+            'start_time' => 'required|date_format:H:i', 'end_time' => 'required|date_format:H:i|after:start_time',
+            'capacity' => 'nullable|integer|between:1,100', 'is_available' => 'required|boolean', 'is_active' => 'required|boolean',
+        ]);
+        $service = $profile->services()->findOrFail($data['service_id']);
+        if (isset($data['resource_id'])) {
+            $resource = $profile->resources()->findOrFail($data['resource_id']);
+            abort_unless($resource->service_id === $service->id || ($resource->resource_type === 'vehicle' && $service->service_type === 'guide'), 422);
+        }
+        $row = $id ? $profile->availabilityRules()->where('is_deleted', false)->findOrFail($id) : $profile->availabilityRules()->make();
+        $row->fill($data + ['destination_id' => $service->destination_id])->save();
+    }
+
+    private function coverage(Request $request, ProviderProfile $profile): void
+    {
+        abort_unless($profile->provider_type === 'guide', 403);
+        $data = $request->validate(['places' => 'nullable|array|max:30', 'places.*' => 'integer|distinct', 'languages' => 'nullable|string|max:250']);
+        $places = Catalog::destinations()->whereKey($data['places'] ?? [])->pluck('id');
+        $profile->destinationAssignments()->update(['is_active' => false]);
+        foreach ($places as $id) {
+            $profile->destinationAssignments()->updateOrCreate(['destination_id' => $id], ['is_active' => true, 'is_deleted' => false]);
+        }
+        $profile->languages()->update(['is_active' => false]);
+        foreach (array_unique(array_filter(array_map('trim', explode(',', $data['languages'] ?? '')))) as $language) {
+            $profile->languages()->updateOrCreate(['language_code' => $language], ['is_active' => true, 'is_deleted' => false]);
+        }
+    }
+
+    private function wallet(ProviderProfile $profile): array
+    {
+        $rows = $profile->transactions()->with('booking')->get();
+        $recoveries = $rows->where('transaction_type', 'penalty_recovery')->groupBy('parent_id');
+        $result = array_fill_keys(['Gross revenue', 'Platform commission', 'Pending earnings', 'Frozen earnings', 'Settled earnings',
+            'Refund deductions', 'Cancellation penalties', 'Compensation liabilities', 'Outstanding penalties', 'Future earnings deductions'], 0.0);
+        foreach ($rows as $row) {
+            $amount = (float) $row->amount;
+            if ($row->transaction_type === 'provider_earning' || $row->transaction_type === 'platform_commission') {
+                $result['Gross revenue'] += $amount;
+            }
+            if ($row->transaction_type === 'platform_commission') {
+                $result['Platform commission'] += $amount;
+            }
+            $bucket = ucfirst($row->booking->settlement_status ?? 'pending').' earnings';
+            if (isset($result[$bucket]) && $row->transaction_type === 'provider_earning') {
+                $result[$bucket] += $amount;
+            }
+            if ($row->transaction_type === 'refund_adjustment' && $row->source_party === 'provider') {
+                $result['Refund deductions'] += $amount;
+                if (isset($result[$bucket])) {
+                    $result[$bucket] -= $amount;
+                }
+            }
+            if ($row->transaction_type === 'penalty_recovery' && $bucket === 'Settled earnings') {
+                $result[$bucket] -= $amount;
+            }
+            if ($row->transaction_type === 'cancellation_penalty') {
+                $result['Cancellation penalties'] += $amount;
+            }
+            if ($row->transaction_type === 'compensation') {
+                $result['Compensation liabilities'] += $amount;
+                if ($row->status === 'outstanding') {
+                    $result['Outstanding penalties'] += max(0, $amount - ($recoveries->get($row->id)?->sum('amount') ?? 0));
+                }
+            }
+        }
+        $result['Future earnings deductions'] = $result['Outstanding penalties'];
+
+        return array_map(fn ($value) => 'JOD '.number_format($value, 3), $result);
+    }
+
+    private function profile(Request $request): ProviderProfile
+    {
+        $profile = $request->user()->providerProfile;
+        abort_unless($profile?->verification_status === 'approved', 403);
+
+        return $profile;
+    }
+}

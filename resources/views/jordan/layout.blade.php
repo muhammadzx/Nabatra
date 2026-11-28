@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Discover Jordan, build an itinerary and explore local tourism services.">
+    <meta name="theme-color" content="#202825">
+    <title>@yield('title', 'Jordan Smart Tourism')</title>
+    <link rel="stylesheet" href="{{ asset('jordan/landing.css') }}">
+    <link rel="stylesheet" href="{{ asset('jordan/platform.css') }}">
+    @stack('head')
+</head>
+<body class="@yield('body', 'inner tourism-theme')">
+@php($landingPage = request()->routeIs('home'))
+@php($showParticles = ! $landingPage && ! (request()->routeIs('planner') && request()->route('trip')))
+@php($destinationIndex = request()->routeIs('destinations') && ! request()->route('detail'))
+@if($showParticles)
+    <canvas class="tourism-particles" aria-hidden="true" hidden></canvas>
+@endif
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header tourism-header">
+    <a class="brand" href="{{ route('home') }}" aria-label="Jordan Smart Tourism home">
+        <svg aria-hidden="true" viewBox="0 0 48 48" width="43" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 40 17 7 24 20 30 9 45 40M11 40 24 20 35 40M17 7 19 31 11 40"/></svg>
+        <span>Jordan<small>Smart Tourism</small></span>
+    </a>
+    <button type="button" class="menu" aria-controls="main-nav" aria-expanded="false" aria-label="Toggle navigation"><span class="icon-menu" aria-hidden="true"></span></button>
+    <nav id="main-nav" aria-label="Main navigation">
+        <a href="{{ route('home') }}" @if(request()->routeIs('home')) aria-current="page" @endif>Home</a>
+        <a href="{{ route('destinations') }}" @if(request()->routeIs('destinations')) aria-current="page" @endif>Destinations</a>
+        <a href="{{ route('marketplace') }}" @if(request()->routeIs('marketplace', 'marketplace.trip')) aria-current="page" @endif>Services</a>
+        <a href="{{ route('planner') }}" @if(request()->routeIs('planner', 'planner.store')) aria-current="page" @endif>Trips</a>
+        <a href="{{ route('community') }}" @if(request()->routeIs('community')) aria-current="page" @endif>Community</a>
+    </nav>
+        <div class="tourism-header-actions">
+            <a href="{{ $destinationIndex ? '#destination-filters' : route('destinations').'#destination-filters' }}" aria-label="Search destinations"><span class="tourism-search-icon" aria-hidden="true"></span></a>
+            <a href="{{ route('account', 'notifications') }}" aria-label="Notifications"><span class="tourism-bell" aria-hidden="true"></span></a>
+            <a href="{{ route('account', 'favorites') }}" aria-label="Favorites"><span aria-hidden="true">♡</span></a>
+            @auth
+                <a class="tourism-avatar" href="{{ route('account') }}" aria-label="My account">{{ mb_substr(auth()->user()->first_name, 0, 1) }}</a>
+            @else
+                <a class="tourism-avatar" href="{{ route('login') }}" aria-label="Sign in"><span aria-hidden="true" class="tourism-user-icon"></span></a>
+            @endauth
+        </div>
+</header>
+@yield('content')
+<footer class="site-footer">
+    <a class="brand" href="{{ route('home') }}">Jordan.</a>
+    <div><a href="{{ route('destinations') }}">Destinations</a><a href="{{ route('marketplace') }}">Marketplace</a><a href="{{ route('planner') }}">Trip Planner</a><a href="{{ route('community') }}">Community</a></div>
+    <div><a href="{{ route('account') }}">Tourist account</a><a href="{{ route('provider', 'apply') }}">Become a provider</a><a href="{{ route('provider') }}">Provider workspace</a><a href="{{ route('admin') }}">Admin workspace</a><a href="{{ route('credits') }}">Image credits</a></div>
+    <small>Jordan Smart Tourism · Payments use the test gateway.</small>
+</footer>
+@stack('scripts')
+@if($showParticles)
+    <script type="module" src="{{ asset('jordan/tourism-particles.js') }}"></script>
+@endif
+<script type="module" src="{{ asset('jordan/main.js') }}"></script>
+</body>
+</html>
