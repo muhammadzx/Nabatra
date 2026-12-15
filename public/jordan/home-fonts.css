@@ -1,3 +1,4 @@
+@import url("./vendor/cairo/wght.css");
 @font-face{font-family:"Plus Jakarta Sans";src:url(vendor/jakarta.woff2) format("woff2");font-style:normal;font-weight:200 800;font-display:swap}
 @font-face{font-family:"Playfair Display";src:url(vendor/playfair.woff2) format("woff2");font-style:normal;font-weight:400 900;font-display:swap}
 @font-face{font-family:"Playfair Display";src:url(vendor/playfair-italic.woff2) format("woff2");font-style:italic;font-weight:400 900;font-display:swap}
@@ -11,3 +12,7 @@ body.landing {
     --body: "Plus Jakarta Sans",Arial,sans-serif;
 }
 .landing .hero h1 { font-stretch:condensed; }
+body.landing #site-confirm,
+body.landing #tourism-account-options :is(a, button) {
+    font-family: "Cairo Variable", sans-serif;
+}

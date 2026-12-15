@@ -411,6 +411,8 @@ body.tourism-theme .platform .provider-services__heading h1 { all:unset; display
 .provider-services__edit:hover { background:#644832; }
 .provider-services__action-group { display:flex; align-items:center; justify-content:center; gap:6px; }
 .provider-services__menu { position:relative; z-index:4; width:max-content; margin-inline:auto; }
+.provider-services__menu[open] > div { max-height:var(--menu-space,80dvh); overflow-y:auto; overscroll-behavior:contain; }
+.provider-services__menu.opens-below > div { top:calc(100% + 8px); bottom:auto; }
 .provider-services-page .provider-services__menu > summary { display:flex; align-items:center; justify-content:center; width:34px; height:34px; margin:0; padding:0; border-radius:7px; color:#d7a778; cursor:pointer; list-style:none; }
 .provider-services-page .provider-services__menu > summary::before,
 .provider-services-page .provider-services__menu > summary::after { content:none; }
@@ -955,7 +957,7 @@ body.tourism-theme .provider-profile__card input[readonly] { color: #c8b8a7; cur
 .provider-license-modal .provider-profile__license-form { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; }
 .provider-license-modal .provider-profile__license-form > * { grid-column: 1; }
 .provider-license-modal .provider-profile__license-form input[type=file] { min-height: 48px; padding: 8px; }
-.provider-license-modal__actions { position: sticky; bottom: -24px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 4px -24px -24px; padding: 14px 24px; border-top: 1px solid rgb(215 167 120 / 20%); background: #202923; }
+.provider-license-modal__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 4px; padding-top: 14px; border-top: 1px solid rgb(215 167 120 / 20%); }
 .provider-license-modal__actions .provider-profile__cancel { border: 0; background: transparent; font: 600 14px var(--body); cursor: pointer; }
 .provider-profile__license-form .btn { justify-self: start; }
 .provider-profile__hint { margin: 0; color: #c8b8a7; font-size: .78rem; }
@@ -974,7 +976,7 @@ body.tourism-theme .provider-profile__card input[readonly] { color: #c8b8a7; cur
     .provider-profile__photo-button { margin-left: 92px; }
     .provider-profile__photo-error { position: static; }
     .provider-license-modal { width: calc(100vw - 24px); padding: 18px; }
-    .provider-license-modal__actions { bottom: -18px; margin: 4px -18px -18px; padding: 12px 18px; }
+    .provider-license-modal__actions button { width: 100%; }
 }
 
 .destinations-page :is(.destination-toolbar h2, .destination-toolbar__controls label, .pagination > span) {

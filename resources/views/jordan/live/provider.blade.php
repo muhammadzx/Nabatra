@@ -359,6 +359,26 @@
 @endsection
 @push('scripts')
 <script>
+@if(in_array($tab, ['services', 'resources'], true))
+function positionActionMenu(menu) {
+    const trigger = menu.querySelector('summary').getBoundingClientRect();
+    const header = document.querySelector('.site-header').getBoundingClientRect();
+    const above = trigger.top - Math.max(0, header.bottom) - 16;
+    const below = window.innerHeight - trigger.bottom - 16;
+    menu.classList.toggle('opens-below', below > above);
+    menu.style.setProperty('--menu-space', Math.max(above, below, 0) + 'px');
+}
+document.querySelectorAll('.provider-services__menu').forEach(menu => {
+    menu.addEventListener('toggle', () => {
+        if (menu.open) positionActionMenu(menu);
+    });
+});
+function repositionActionMenus() {
+    document.querySelectorAll('.provider-services__menu[open]').forEach(positionActionMenu);
+}
+window.addEventListener('resize', repositionActionMenus);
+window.addEventListener('scroll', repositionActionMenus, { passive: true });
+@endif
 document.querySelectorAll('[data-profile-form]').forEach((form) => {
     const fields = [...form.querySelectorAll('[data-profile-field]')];
     const saveButton = document.querySelector('[data-profile-save]');
