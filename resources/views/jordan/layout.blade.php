@@ -30,6 +30,11 @@
         <a href="{{ route('marketplace') }}" @if(request()->routeIs('marketplace', 'marketplace.trip')) aria-current="page" @endif>Services</a>
         <a href="{{ route('planner') }}" @if(request()->routeIs('planner', 'planner.store')) aria-current="page" @endif>Trips</a>
         <a href="{{ route('community') }}" @if(request()->routeIs('community')) aria-current="page" @endif>Community</a>
+        @auth
+            @if(in_array(auth()->user()->role, ['admin', 'provider'], true))
+                <a href="{{ auth()->user()->role === 'admin' ? route('admin') : route('provider') }}" @if(request()->routeIs('admin*', 'provider*')) aria-current="page" @endif>Dashboard</a>
+            @endif
+        @endauth
     </nav>
         <div class="tourism-header-actions">
             <a href="{{ $destinationIndex ? '#destination-filters' : route('destinations').'#destination-filters' }}" aria-label="Search destinations"><span class="tourism-search-icon" aria-hidden="true"></span></a>
@@ -41,11 +46,6 @@
                     <div class="tourism-account-options" id="tourism-account-options" hidden>
                         <a href="{{ route('account') }}">My account</a>
                         <a href="{{ route('account', 'settings') }}">Settings</a>
-                        @if(auth()->user()->role === 'admin')
-                            <a href="{{ route('admin') }}">Admin dashboard</a>
-                        @elseif(auth()->user()->role === 'provider')
-                            <a href="{{ route('provider') }}">Provider dashboard</a>
-                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit">Sign out</button>

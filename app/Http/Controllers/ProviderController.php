@@ -68,11 +68,7 @@ class ProviderController extends Controller
         $bookings = Booking::where('record_type', 'booking')
             ->whereHas('service', fn ($query) => $query->where('provider_id', $profile->id));
         $data = match ($tab) {
-            'overview' => ['records' => (clone $bookings)->latest()->limit(5)->get(), 'counts' => [
-                'Published services' => $profile->services()->where('status', 'active')->count(),
-                'Upcoming bookings' => (clone $bookings)->where('status', 'confirmed')->where('end_at', '>', now())->count(),
-                'Gross revenue (JOD)' => number_format((float) (clone $bookings)->where('status', '!=', 'cancelled')->sum('total_price'), 3),
-            ]],
+            'overview' => $this->overview($profile, $bookings),
             'profile', 'settings' => [],
             'services' => ['records' => $profile->services()->latest()->get(), 'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->get()],
             'resources' => ['records' => $profile->resources()->with('service')->latest()->get(), 'services' => $profile->services()->get()],
@@ -95,6 +91,91 @@ class ProviderController extends Controller
         };
 
         return view('jordan.live.provider', $data + compact('tab', 'profile'));
+    }
+
+    private function overview(ProviderProfile $profile, $bookings): array
+    {
+        $profile->loadMissing('category');
+        $services = $profile->services()->with('destination')->latest()->get();
+        $types = $services->groupBy('service_type')->map->count();
+        $categoryName = mb_strtolower((string) $profile->category?->name);
+        $type = $profile->provider_type === 'guide'
+            ? 'guide'
+            : ($types->sortDesc()->keys()->first()
+                ?? (str_contains($categoryName, 'restaurant') ? 'restaurant'
+                    : (str_contains($categoryName, 'hotel') || str_contains($categoryName, 'accommodation') ? 'hotel' : 'activity')));
+        $kind = match ($type) {
+            'hotel', 'guesthouse' => [
+                'booking' => 'Room bookings', 'available' => 'Active rooms', 'date' => 'Check-in / check-out',
+                'services' => 'Rooms and stays', 'price' => 'per night', 'resource_type' => 'room',
+            ],
+            'camp' => [
+                'booking' => 'Tent bookings', 'available' => 'Active tents', 'date' => 'Check-in / check-out',
+                'services' => 'Camps and stays', 'price' => 'per night', 'resource_type' => 'tent',
+            ],
+            'restaurant' => [
+                'booking' => 'Table reservations', 'available' => 'Active tables', 'date' => 'Reservation time',
+                'services' => 'Restaurant services', 'price' => 'per reservation', 'resource_type' => 'table',
+            ],
+            'guide' => [
+                'booking' => 'Tour bookings', 'available' => 'Open tour slots', 'date' => 'Tour date',
+                'services' => 'Guided tours', 'price' => 'per day', 'resource_type' => null,
+            ],
+            default => [
+                'booking' => 'Upcoming bookings', 'available' => 'Active services', 'date' => 'Booking date',
+                'services' => 'My services', 'price' => 'per booking', 'resource_type' => null,
+            ],
+        };
+
+        $wallet = $this->wallet($profile);
+        $upcoming = (clone $bookings)->with('service.destination')
+            ->whereIn('status', ['pending', 'paid', 'confirmed'])
+            ->where(function ($query) {
+                $query->whereNull('start_at')->orWhere('start_at', '>=', now());
+            })->orderByRaw('start_at is null')->orderBy('start_at')->limit(5)->get();
+        $transactionRows = $profile->transactions()
+            ->whereIn('transaction_type', ['provider_earning', 'refund_adjustment', 'penalty_recovery'])
+            ->where('status', 'recorded')->get();
+        $monthly = collect(range(5, 0))->map(function ($monthsAgo) use ($transactionRows) {
+            $month = now()->startOfMonth()->subMonths($monthsAgo);
+            $amount = $transactionRows->filter(fn ($row) => $row->created_at?->format('Y-m') === $month->format('Y-m'))
+                ->sum(fn ($row) => in_array($row->transaction_type, ['refund_adjustment', 'penalty_recovery'], true)
+                    ? -(float) $row->amount : (float) $row->amount);
+
+            return ['label' => $month->format('M'), 'amount' => max(0, $amount)];
+        });
+        $pendingBookings = (clone $bookings)->where('status', 'pending')->count();
+        $submittedObjections = $profile->transactions()->where('transaction_type', 'objection')->where('status', 'submitted')->count();
+        $openSlots = $profile->availabilityRules()->where('is_deleted', false)->where('is_active', true)->where('is_available', true)
+            ->where(fn ($query) => $query->where('availability_type', 'recurring')->orWhere(fn ($specific) => $specific->where('available_date', '>=', today())))->count();
+        $resources = $profile->resources()->where('status', 'active')
+            ->when($kind['resource_type'], fn ($query, $resourceType) => $query->where('resource_type', $resourceType));
+
+        return [
+            'overviewType' => $type,
+            'overviewLabels' => $kind,
+            'overviewServices' => $services->where('status', 'active')->take(4),
+            'overviewBookings' => $upcoming,
+            'overviewMetrics' => [
+                'Total earnings' => 'JOD '.number_format($transactionRows->sum(fn ($row) => in_array($row->transaction_type, ['refund_adjustment', 'penalty_recovery'], true)
+                    ? -(float) $row->amount : (float) $row->amount), 3),
+                'Pending settlement' => $wallet['Pending earnings'],
+                $kind['booking'] => (clone $bookings)->whereIn('status', ['pending', 'paid', 'confirmed'])->where(function ($query) {
+                    $query->whereNull('start_at')->orWhere('start_at', '>=', now());
+                })->count(),
+                $kind['available'] => $kind['resource_type']
+                    ? $resources->count()
+                    : ($type === 'guide' ? $openSlots : $services->where('status', 'active')->count()),
+            ],
+            'overviewWallet' => [
+                'available' => $wallet['Settled earnings'],
+                'pending' => $wallet['Pending earnings'],
+                'frozen' => $wallet['Frozen earnings'],
+                'commission' => $wallet['Platform commission'],
+            ],
+            'overviewMonthly' => $monthly,
+            'overviewAttention' => ['bookings' => $pendingBookings, 'objections' => $submittedObjections],
+        ];
     }
 
     public function save(Request $request, string $kind, ?int $id = null)
