@@ -9,8 +9,11 @@ use App\Models\User;
 use App\Services\Catalog;
 use App\Services\DatabaseUploads;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
 
 class ProviderController extends Controller
 {
@@ -62,15 +65,31 @@ class ProviderController extends Controller
         return DatabaseUploads::response($profile->license_path, download: true);
     }
 
+    public function previewLicense(Request $request, ProviderProfile $profile)
+    {
+        abort_unless($request->user()->role === 'admin' || $profile->user_id === $request->user()->id, 404);
+
+        return DatabaseUploads::response($profile->license_path, download: false, allowPdfInline: true);
+    }
+
     public function index(Request $request, string $tab = 'overview')
     {
-        $profile = $this->profile($request);
+        $profile = $request->user()->providerProfile;
+        abort_unless($profile, 403);
+        if ($profile->verification_status !== 'approved' && $tab !== 'profile') {
+            return redirect()->route('provider', 'profile');
+        }
         $bookings = Booking::where('record_type', 'booking')
             ->whereHas('service', fn ($query) => $query->where('provider_id', $profile->id));
         $data = match ($tab) {
             'overview' => $this->overview($profile, $bookings),
-            'profile', 'settings' => [],
-            'services' => ['records' => $profile->services()->latest()->get(), 'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->get()],
+            'profile', 'settings' => ['licenseFile' => DatabaseUploads::metadata($profile->license_path)],
+            'services' => ['records' => $profile->services()
+                ->with(['category','media' => fn ($query) => $query->where('is_active', true)->where('is_deleted', false)->orderByDesc('is_primary')->orderBy('sort_order'),
+                    'resources' => fn ($query) => $query->whereIn('resource_type', ['room', 'table', 'tent'])->orderBy('id')])
+                ->withCount(['bookings' => fn ($query) => $query->where('record_type', 'booking')])->latest()->get(),
+                'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->orderBy('name')->get(),
+                'serviceTypes' => $this->serviceTypes($profile)],
             'resources' => ['records' => $profile->resources()->with('service')->latest()->get(), 'services' => $profile->services()->get()],
             'availability' => ['records' => $profile->availabilityRules()->where('is_deleted', false)->with(['service', 'resource'])->latest()->get(),
                 'services' => $profile->services()->get(), 'resources' => $profile->resources()->get()],
@@ -180,17 +199,18 @@ class ProviderController extends Controller
 
     public function save(Request $request, string $kind, ?int $id = null)
     {
-        $profile = $this->profile($request);
+        $profile = $request->user()->providerProfile;
+        abort_unless($profile && ($profile->verification_status === 'approved' || in_array($kind, ['profile', 'license'], true)), 403);
         DB::transaction(function () use ($request, $profile, $kind, $id) {
             $locked = ProviderProfile::lockForUpdate()->findOrFail($profile->id);
-            abort_unless($locked->verification_status === 'approved', 403);
+            abort_unless($locked->verification_status === 'approved' || in_array($kind, ['profile', 'license'], true), 403);
             match ($kind) {
-                'profile' => $locked->update($request->validate([
-                    'business_name' => 'required|string|max:100', 'description' => 'nullable|string|max:1500', 'governorate' => 'required|string|max:100',
-                    'address' => 'nullable|string|max:150', 'contact_email' => 'nullable|email|max:150', 'contact_phone' => 'nullable|string|max:30',
-                    'website_url' => 'nullable|url:https|max:255', 'menu_url' => 'nullable|url:https|max:255', 'experience_years' => 'nullable|integer|between:0,80',
-                ])),
+                'profile' => $this->updateProfile($request, $locked),
+                'license' => $this->updateLicense($request, $locked),
                 'services' => $this->service($request, $locked, $id),
+                'service-delete' => $locked->services()->lockForUpdate()->findOrFail($id)->delete(),
+                'service-status' => $locked->services()->findOrFail($id)
+                    ->update($request->validate(['status' => 'required|in:active,inactive'])),
                 'resources' => $this->resource($request, $locked, $id),
                 'availability' => $this->availability($request, $locked, $id),
                 'coverage' => $this->coverage($request, $locked),
@@ -198,34 +218,168 @@ class ProviderController extends Controller
             };
         }, 3);
 
-        return back()->with('message', 'Changes saved.');
+        return back()->with('message', $kind === 'service-delete' ? 'Service deleted.' : 'Changes saved.');
+    }
+
+    public function updatePhoto(Request $request)
+    {
+        $data = $request->validate([
+            'profile_photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        DB::transaction(function () use ($request, $data) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
+            $previousPhoto = $user->profile_image;
+            $photoPath = DatabaseUploads::store($data['profile_photo'], 'provider-profile-photos');
+            $user->update(['profile_image' => $photoPath]);
+
+            if ($previousPhoto && str_starts_with($previousPhoto, 'provider-profile-photos/')) {
+                DatabaseUploads::delete($previousPhoto);
+            }
+        }, 3);
+
+        return back()->with('message', 'Profile photo updated.');
+    }
+
+    private function updateProfile(Request $request, ProviderProfile $profile): void
+    {
+        $user = $profile->user;
+        $data = $request->validate([
+            'full_name' => 'required|string|max:160',
+            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => 'nullable|string|max:30', 'business_name' => 'required|string|max:100',
+            'description' => 'nullable|string|max:1500', 'governorate' => 'required|string|max:100',
+            'address' => 'nullable|string|max:150', 'contact_email' => 'nullable|email|max:150',
+            'contact_phone' => 'nullable|string|max:30', 'website_url' => 'nullable|url:https|max:255',
+            'menu_url' => 'nullable|url:https|max:255', 'experience_years' => 'nullable|integer|between:0,80',
+        ]);
+
+        [$firstName, $lastName] = array_pad(preg_split('/\s+/', trim($data['full_name']), 2), 2, '');
+        if (mb_strlen($firstName) > 80 || mb_strlen($lastName) > 80) {
+            throw ValidationException::withMessages(['full_name' => 'Each part of the name must be 80 characters or fewer.']);
+        }
+        $user->update(Arr::only($data, ['email', 'phone']) + ['first_name' => $firstName, 'last_name' => $lastName]
+        );
+        $profile->update(Arr::except($data, ['full_name', 'email', 'phone']));
+    }
+
+    private function updateLicense(Request $request, ProviderProfile $profile): void
+    {
+        $data = $request->validate([
+            'license_number' => 'required|string|max:100',
+            'license_expiry_date' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'license' => 'required|file|mimes:pdf,png,jpg,jpeg|max:5120',
+        ]);
+        $previous = $profile->license_path;
+        $file = DatabaseUploads::store($request->file('license'), 'provider-licenses');
+        $profile->fill($data + [
+            'license_path' => $file,
+            'verification_status' => 'pending',
+            'rejection_reason' => null,
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+        ])->save();
+        if ($previous) {
+            DatabaseUploads::delete($previous);
+        }
     }
 
     private function service(Request $request, ProviderProfile $profile, ?int $id): void
     {
+        $row = $id ? $profile->services()->findOrFail($id) : $profile->services()->make();
+        $types = $this->serviceTypes($profile);
         $data = $request->validate([
             'name' => 'required|string|max:150', 'description' => 'required|string|max:1500', 'category_id' => 'required|integer',
-            'destination_id' => 'nullable|integer', 'service_type' => $profile->provider_type === 'guide' ? 'required|in:guide' : 'required|in:hotel,camp,guesthouse,restaurant,activity',
+            'destination_id' => 'required|integer', 'service_type' => 'required|in:hotel,camp,guesthouse,restaurant,guide,activity',
             'price' => 'required|numeric|between:0,999999', 'pricing_type' => 'required|in:person,group,night,day,hour,booking',
             'booking_type' => 'required|in:resource,appointment,capacity,full_day', 'max_participants' => 'required|integer|between:1,100',
             'duration_minutes' => 'required|integer|between:15,1440', 'requirements' => 'nullable|string|max:1000', 'status' => 'required|in:active,inactive',
+            'image' => ($id ? 'nullable' : 'required').'|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'resource_number' => 'nullable|string|max:80', 'resource_capacity' => 'nullable|integer|between:1,100',
         ]);
-        Catalog::categories('service')->findOrFail($data['category_id']);
-        if (isset($data['destination_id'])) {
-            Catalog::destinations()->findOrFail($data['destination_id']);
+        $serviceType = $data['service_type'];
+        $category = Catalog::categories('service')->find($data['category_id']);
+        if (!isset($types[$serviceType]) || ($id && $row->service_type !== $serviceType)
+            || !$category || $category->name !== $types[$serviceType]['category']) {
+            throw ValidationException::withMessages(['category_id' => 'Choose a matching category and service type.']);
         }
-        $validType = match ($data['service_type']) {
-            'hotel', 'camp', 'guesthouse' => $data['booking_type'] === 'resource' && $data['pricing_type'] === 'night',
-            'restaurant' => $data['booking_type'] === 'resource' && $data['pricing_type'] === 'booking',
-            'guide' => $data['booking_type'] === 'full_day' && $data['pricing_type'] === 'day',
-            'activity' => in_array($data['booking_type'], ['appointment', 'capacity'], true) && in_array($data['pricing_type'], ['person', 'group', 'hour', 'booking'], true),
-        };
+        if (! Catalog::destinations()->whereKey($data['destination_id'])->exists()) {
+            throw ValidationException::withMessages(['destination_id' => 'Select an available destination.']);
+        }
+        $spec = $types[$serviceType];
+        $validType = in_array($data['booking_type'], $spec['models'], true)
+            && in_array($data['pricing_type'], $spec['prices'], true);
+        if ($id && $row->booking_type !== $data['booking_type']) {
+            $validType = false;
+        }
+        if ($serviceType === 'restaurant') {
+            $validType = $validType && $data['pricing_type'] === ($data['booking_type'] === 'resource' ? 'booking' : 'person');
+        }
+        $usesResource = $data['booking_type'] === 'resource' && $validType
+            && (!$id || $row->resources()->count() <= 1);
+        if ($usesResource) {
+            Validator::make($data, [
+                'resource_number' => ($id ? 'nullable' : 'required').'|string|max:80', 'resource_capacity' => 'required|integer|between:1,100',
+            ])->validate();
+        }
         if (! $validType) {
             throw ValidationException::withMessages(['booking_type' => 'Select the booking model and pricing unit appropriate for this service type.']);
         }
-        $row = $id ? $profile->services()->findOrFail($id) : $profile->services()->make();
+        $image = $data['image'] ?? null;
+        $resourceNumber = $data['resource_number'] ?? null;
+        $resourceCapacity = $data['resource_capacity'] ?? null;
+        unset($data['image'], $data['resource_number'], $data['resource_capacity']);
+        $previousPrice = $row->price;
         $row->fill($data)->save();
+
+        if ($image) {
+            $previousMedia = $row->media()->where('is_primary', true)->first();
+            $imagePath = DatabaseUploads::store($image, 'service-images');
+            $row->media()->where('is_primary', true)->update(['is_primary' => false]);
+            $row->media()->create(['image_path' => 'storage/'.$imagePath, 'is_primary' => true, 'sort_order' => 0]);
+            if ($previousMedia && str_starts_with($previousMedia->image_path, 'storage/service-images/')) {
+                DatabaseUploads::delete(substr($previousMedia->image_path, strlen('storage/')));
+            }
+        }
+
+        if ($usesResource) {
+            $resourceType = $spec['resource'];
+            $resource = $row->resources()->where('resource_type', $resourceType)->orderBy('id')->first();
+            $resourceData = [
+                'provider_id' => $profile->id,
+                'name' => ucfirst($resourceType).' '.$resourceNumber,
+                'resource_type' => $resourceType,
+                'resource_number' => $resourceNumber,
+                'capacity' => $resourceCapacity,
+                'price' => $data['price'],
+                'price_mode' => 'replaces',
+                'status' => $data['status'],
+            ];
+            if ($resource) {
+                if ($resource->price_mode === 'replaces' && $resource->price === $previousPrice) {
+                    $resource->price = $data['price'];
+                }
+                $resource->update(['resource_number' => $resourceNumber, 'capacity' => $resourceCapacity]);
+            } else {
+                $row->resources()->create($resourceData);
+            }
+        }
     }
+
+    private function serviceTypes(ProviderProfile $profile): array
+    {
+        if ($profile->provider_type === 'guide') {
+            return ['guide' => ['category'=>'Guide', 'models'=>['full_day'], 'prices'=>['day','group'], 'duration'=>480]];
+        }
+
+        $stay = ['category'=>'Accommodation', 'models'=>['resource'], 'prices'=>['night'], 'duration'=>1440, 'resource'=>'room'];
+        return [
+            'hotel'=>$stay, 'guesthouse'=>$stay, 'camp'=>array_replace($stay, ['resource'=>'tent']),
+            'restaurant'=>['category'=>'Restaurant', 'models'=>['resource','capacity'], 'prices'=>['booking','person'], 'duration'=>75, 'resource'=>'table'],
+            'activity'=>['category'=>'Activity', 'models'=>['capacity','appointment'], 'prices'=>['person','group','hour','booking'], 'duration'=>60],
+        ];
+    }
+
 
     private function resource(Request $request, ProviderProfile $profile, ?int $id): void
     {

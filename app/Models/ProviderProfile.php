@@ -26,7 +26,8 @@ class ProviderProfile extends Model
 
     public function availabilityRules(): HasMany
     {
-        return $this->hasMany(Availability::class, 'provider_id');
+        return $this->hasMany(Availability::class, 'provider_id')
+            ->where(fn ($query) => $query->whereNull('service_id')->orWhereHas('service'));
     }
 
     public function category(): BelongsTo
@@ -61,7 +62,8 @@ class ProviderProfile extends Model
 
     public function resources(): HasMany
     {
-        return $this->hasMany(ServiceResource::class, 'provider_id');
+        return $this->hasMany(ServiceResource::class, 'provider_id')
+            ->where(fn ($query) => $query->whereNull('service_id')->orWhereHas('service'));
     }
 
     public function reviewer(): BelongsTo

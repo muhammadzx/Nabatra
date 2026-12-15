@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#202825">
     <title>@yield('title', 'Jordan Smart Tourism')</title>
     <link rel="stylesheet" href="{{ asset('jordan/landing.css') }}">
-    <link rel="stylesheet" href="{{ asset('jordan/platform.css') }}">
+    <link rel="stylesheet" href="{{ asset('jordan/platform.css') }}?v={{ filemtime(public_path('jordan/platform.css')) }}">
     @stack('head')
 </head>
 <body class="@yield('body', 'inner tourism-theme')">
@@ -42,7 +42,7 @@
             <a href="{{ route('account', 'favorites') }}" aria-label="Favorites"><span aria-hidden="true">♡</span></a>
             @auth
                 <div class="tourism-account">
-                    <button type="button" class="tourism-avatar" aria-label="Account options" aria-controls="tourism-account-options" aria-expanded="false">{{ mb_substr(auth()->user()->first_name, 0, 1) }}</button>
+                    <button type="button" class="tourism-avatar" aria-label="Account options" aria-controls="tourism-account-options" aria-expanded="false">@if(auth()->user()->profile_image)<img src="{{ url('/storage/'.ltrim(auth()->user()->profile_image, '/')) }}" alt="">@else{{ mb_substr(auth()->user()->first_name, 0, 1) }}@endif</button>
                     <div class="tourism-account-options" id="tourism-account-options" hidden>
                         <a href="{{ route('account') }}">My account</a>
                         <a href="{{ route('account', 'settings') }}">Settings</a>
@@ -59,6 +59,16 @@
         </div>
 </header>
 @yield('content')
+@if(session('message'))
+    <p class="flash-toast" role="status">{{ session('message') }}</p>
+    <script>
+        const flashNotice = document.currentScript.previousElementSibling;
+        window.setTimeout(() => {
+            flashNotice.classList.add('flash-toast--leaving');
+            window.setTimeout(() => flashNotice.remove(), 220);
+        }, 4000);
+    </script>
+@endif
 <footer class="site-footer">
     <a class="brand" href="{{ route('home') }}">Jordan.</a>
     <div><a href="{{ route('destinations') }}">Destinations</a><a href="{{ route('marketplace') }}">Marketplace</a><a href="{{ route('planner') }}">Trip Planner</a><a href="{{ route('community') }}">Community</a></div>

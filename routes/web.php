@@ -13,8 +13,8 @@ use App\Services\DatabaseUploads;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [CatalogController::class, 'home'])->name('home');
-Route::get('/storage/{directory}/{file}', fn (string $directory, string $file) => DatabaseUploads::response($directory.'/'.$file))
-    ->where(['directory' => 'destinations|community', 'file' => '[a-zA-Z0-9._-]+']);
+Route::get('/storage/{directory}/{file}', fn(string $directory, string $file) => DatabaseUploads::response($directory . '/' . $file))
+    ->where(['directory' => 'destinations|community|provider-profile-photos|service-images', 'file' => '[a-zA-Z0-9._-]+']);
 Route::view('/credits', 'jordan.credits')->name('credits');
 Route::get('/destinations/{detail?}', [CatalogController::class, 'destinations'])->whereNumber('detail')->name('destinations');
 Route::get('/marketplace/{detail?}', [CatalogController::class, 'market'])->whereNumber('detail')->name('marketplace');
@@ -36,8 +36,8 @@ Route::get('/provider/apply/{type?}', [ProviderController::class, 'application']
 Route::get('/provider/{type}', [ProviderController::class, 'application'])->where('type', 'business|guide|pending|rejected');
 Route::redirect('/checkout', '/marketplace')->name('checkout.index');
 foreach (['login', 'register', 'forgot'] as $mode) {
-    Route::view('/account/'.$mode, 'jordan.live.auth', ['mode' => $mode])->name($mode)->middleware('guest');
-    Route::post('/account/'.$mode, [SessionController::class, $mode])->middleware(['guest', 'throttle:6,1'])->name($mode.'.store');
+    Route::view('/account/' . $mode, 'jordan.live.auth', ['mode' => $mode])->name($mode)->middleware('guest');
+    Route::post('/account/' . $mode, [SessionController::class, $mode])->middleware(['guest', 'throttle:6,1'])->name($mode . '.store');
 }
 Route::get('/account/reset/{user}/{version}', [SessionController::class, 'resetForm'])->middleware(['signed', 'guest'])->name('password.reset');
 Route::post('/account/reset/{user}/{version}', [SessionController::class, 'reset'])->middleware(['signed', 'guest', 'throttle:6,1']);
@@ -54,9 +54,10 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/checkout/{booking}', [BookingController::class, 'show'])->whereNumber('booking')->name('checkout');
     Route::post('/checkout/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('checkout.cancel');
     Route::get('/provider/license/{profile}', [ProviderController::class, 'license'])->whereNumber('profile')->name('provider.license');
+    Route::get('/provider/license/{profile}/preview', [ProviderController::class, 'previewLicense'])->whereNumber('profile')->name('provider.license.preview');
 });
 
-Route::middleware(['auth', ActiveAccount::class.':tourist'])->group(function () {
+Route::middleware(['auth', ActiveAccount::class . ':tourist'])->group(function () {
     Route::get('/checkout/service', [BookingController::class, 'preview'])->name('checkout.preview');
     Route::get('/checkout/trip/{trip}', [BookingController::class, 'preview'])->whereNumber('trip')->name('checkout.trip');
     Route::post('/checkout', [BookingController::class, 'store'])->name('checkout.store');
@@ -65,11 +66,12 @@ Route::middleware(['auth', ActiveAccount::class.':tourist'])->group(function () 
     Route::post('/checkout/{booking}/objection', [BookingController::class, 'object'])->whereNumber('booking')->name('checkout.object');
     Route::post('/provider/apply', [ProviderController::class, 'apply'])->name('provider.submit');
 });
-Route::middleware(['auth', ActiveAccount::class.':provider'])->group(function () {
+Route::middleware(['auth', ActiveAccount::class . ':provider'])->group(function () {
     Route::get('/provider/{tab?}', [ProviderController::class, 'index'])->name('provider');
+    Route::post('/provider/profile/photo', [ProviderController::class, 'updatePhoto'])->name('provider.profile.photo');
     Route::post('/provider/manage/{kind}/{id?}', [ProviderController::class, 'save'])->whereNumber('id')->name('provider.save');
 });
-Route::middleware(['auth', ActiveAccount::class.':admin'])->group(function () {
+Route::middleware(['auth', ActiveAccount::class . ':admin'])->group(function () {
     Route::get('/admin/{tab?}', [AdminController::class, 'index'])->name('admin');
     Route::post('/admin/manage/{kind}/{id?}', [AdminController::class, 'update'])->whereNumber('id')->name('admin.save');
     Route::get('/admin/evidence/{transaction}', [AdminController::class, 'evidence'])->whereNumber('transaction')->name('admin.evidence');
