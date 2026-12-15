@@ -49,8 +49,9 @@
     <section class="panel">
         <h2>Fonts and libraries</h2>
         <ul>
-            <li>Playfair Display · <a class="text-link" href="/jordan/vendor/playfair-license.txt">SIL Open Font License</a></li>
+            <li>Cairo · <a class="text-link" href="/jordan/vendor/cairo/LICENSE">SIL Open Font License</a></li>
             <li>Plus Jakarta Sans · <a class="text-link" href="/jordan/vendor/jakarta-license.txt">SIL Open Font License</a></li>
+            <li>Playfair Display · <a class="text-link" href="/jordan/vendor/playfair-license.txt">SIL Open Font License</a></li>
             <li>Chart.js 4.5.1 · <a class="text-link" href="/jordan/vendor/chart-license.txt">MIT License</a></li>
             <li>Lucide 0.468.0 icons · <a class="text-link" href="/jordan/vendor/lucide-license.txt">ISC and MIT licenses</a></li>
         </ul>

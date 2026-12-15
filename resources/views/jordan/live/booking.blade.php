@@ -1,7 +1,6 @@
 @extends('jordan.live.page', ['title' => $booking->booking_number])
 @if($booking->record_type !== 'order')
     @section('body', 'inner tourism-theme reservation-page')
-    @section('staticBookingBackground', 'yes')
     @push('head')
         <link rel="stylesheet" href="{{ asset('jordan/booking-details.css') }}?v={{ filemtime(public_path('jordan/booking-details.css')) }}">
     @endpush

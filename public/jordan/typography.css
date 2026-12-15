@@ -1,0 +1,10 @@
+@import url("./vendor/cairo/wght.css");
+
+:root {
+    --site-font: 'Cairo Variable', sans-serif;
+}
+
+html, body, button, input, select, option, optgroup, textarea,
+code, pre, kbd, samp, svg text, input::file-selector-button {
+    font-family: var(--site-font);
+}

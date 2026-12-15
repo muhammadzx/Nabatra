@@ -6,13 +6,15 @@
     <meta name="description" content="Discover Jordan, build an itinerary and explore local tourism services.">
     <meta name="theme-color" content="#202825">
     <title>@yield('title', 'Jordan Smart Tourism')</title>
-    <link rel="stylesheet" href="{{ asset('jordan/landing.css') }}">
+    @php($fontSheet = request()->routeIs('home') ? 'jordan/home-fonts.css' : 'jordan/typography.css')
+    <link rel="stylesheet" href="{{ asset($fontSheet) }}?v={{ filemtime(public_path($fontSheet)) }}">
+    <link rel="stylesheet" href="{{ asset('jordan/landing.css') }}?v={{ filemtime(public_path('jordan/landing.css')) }}">
     <link rel="stylesheet" href="{{ asset('jordan/platform.css') }}?v={{ filemtime(public_path('jordan/platform.css')) }}">
     @stack('head')
 </head>
 <body class="@yield('body', 'inner tourism-theme')">
 @php($landingPage = request()->routeIs('home'))
-@php($showParticles = ! $landingPage && ! View::hasSection('staticBookingBackground'))
+@php($showParticles = ! $landingPage)
 @php($destinationIndex = request()->routeIs('destinations') && ! request()->route('detail'))
 @if($showParticles)
     <canvas class="tourism-particles" aria-hidden="true" hidden></canvas>

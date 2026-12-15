@@ -78,7 +78,7 @@
         </div>
     </section>
 @else
-@if(!in_array($tab, ['profile', 'services', 'resources', 'availability', 'calendar'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
+@if(!in_array($tab, ['profile', 'services', 'resources', 'availability', 'calendar', 'bookings'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
 @if($tab==='notifications')
     @include('jordan.live.notifications')
 @elseif($tab==='settings')
@@ -337,6 +337,8 @@
     @include('jordan.live.provider-availability')
 @elseif($tab==='calendar')
     @include('jordan.live.provider-calendar')
+@elseif($tab==='bookings')
+    @include('jordan.live.provider-bookings')
 @else
     @if($tab==='wallet')<p class="notice">Informational wallet. Standalone services settle after 30 days, and trips settle 30 days after the end of the trip. Open objections freeze their booking earnings.</p>@endif
     @forelse($records as $row)

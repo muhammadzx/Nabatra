@@ -393,6 +393,7 @@ if (planner) {
 
 const adminChart = document.querySelector('[data-admin-chart]');
 if (adminChart && window.Chart) {
+    window.Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--site-font').trim();
     const counts = JSON.parse(adminChart.dataset.adminChart);
     const colors = getComputedStyle(adminChart);
     const textColor = colors.getPropertyValue('--theme-text').trim();

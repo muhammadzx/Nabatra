@@ -2,30 +2,30 @@
     $status = $completed ? 'completed' : $booking->status;
     $financial = $providerAccess || auth()->user()->role === 'admin';
     $back = $providerAccess ? 'provider' : ($financial ? 'admin' : 'account');
+    $cancelled = $status === 'cancelled';
     $image = $booking->service?->media()->where('is_active',true)->where('is_deleted',false)
         ->orderByDesc('is_primary')->orderBy('sort_order')->first()?->image_path
         ?? $booking->service?->destination?->media->first()?->image_path ?? 'jordan/assets/terrain.webp';
     $money = fn($amount) => number_format((float)$amount,3).' JOD';
     $settlement = $booking->settlement_status;
+    $showPayment = ($financial && ($cancelled ? $settlement : $entries->contains('transaction_type','provider_earning')))
+        || ($cancelled && $entries->whereIn('transaction_type',['compensation','platform_advance','refund','cancellation_penalty'])->isNotEmpty());
     $net = fn($type,$party) => round($entries->where('transaction_type',$type)->sum('amount')
         - $entries->where('transaction_type','refund_adjustment')->where('source_party',$party)->sum('amount'),3);
 @endphp
 <div class="res-top">
     <div><a href="{{ route($back,'bookings') }}">‹ Back to bookings</a><h1>Booking Details</h1></div>
-    <span class="res-badge" data-state="{{ $status }}">{{ str($status)->headline() }}</span>
+    @if(!$providerAccess && $booking->parent_id)<a class="btn secondary" href="{{ route('checkout',$booking->parent_id) }}">View invoice</a>@endif
 </div>
-<div class="res-grid">
+<div @class(['res-grid','res-cancelled'=>$cancelled])>
     <div class="res-col">
         <section class="res-card res-service">
-            <img src="{{ asset($image) }}" alt="" width="180" height="120">
+            <img src="{{ asset($image) }}" alt="" width="252" height="182">
             <div>
                 <small>{{ $booking->booking_number }}</small>
                 <h2>{{ $booking->service_name ?? $booking->service?->name ?? 'Booking' }}</h2>
                 @if($booking->resource_name)<span>{{ $booking->resource_name }}</span>@endif
             </div>
-        </section>
-        <section class="res-card">
-            <h2>Booking information</h2>
             <dl class="res-facts">
                 @if($booking->start_at)
                     <div><dt>Scheduled date</dt><dd>{{ $booking->start_at->format('d M Y') }}</dd></div>
@@ -36,18 +36,24 @@
                 @endif
                 <div><dt>Travelers</dt><dd>{{ $booking->participants_count }}</dd></div>
             </dl>
-            @if($booking->cancellation_reason)<p><strong>Cancellation reason</strong> {{ $booking->cancellation_reason }}</p>@endif
+            <div class="res-price">
+                <span class="res-badge" data-state="{{ $status }}">{{ str($status)->headline() }}</span>
+                <div><small>Booking amount</small><strong>{{ number_format((float)$booking->total_price,3) }} <span>JOD</span></strong></div>
+                @if($booking->service_id && \App\Services\Catalog::services()->whereKey($booking->service_id)->exists())
+                    <a href="{{ route('marketplace',['detail'=>$booking->service_id]) }}">View service ↗</a>
+                @endif
+            </div>
         </section>
         @if($entries->isNotEmpty())
-            <section class="res-card">
-                <h2>Transaction history</h2>
+            <section class="res-card res-history">
+                <h2>Transaction history <small>{{ $entries->count() }} {{ Str::plural('transaction',$entries->count()) }}</small></h2>
                 <table>
                     <thead><tr><th>Transaction type</th><th>Amount</th><th>Status</th></tr></thead>
                     <tbody>
                         @foreach($entries as $entry)
                             <tr>
                                 <td>{{ str($entry->transaction_type)->headline() }}
-                                    @if($entry->reason)<small>Reason · {{ $entry->reason }}</small>@endif
+                                    @if($entry->reason && $entry->reason !== $booking->cancellation_reason)<small>Reason · {{ $entry->reason }}</small>@endif
                                     @if($entry->admin_response)<small>Response · {{ $entry->admin_response }}</small>@endif
                                 </td>
                                 <td>{{ $entry->amount !== null ? $money($entry->amount) : '—' }}</td>
@@ -60,19 +66,36 @@
         @endif
     </div>
     <div class="res-col">
-        <section class="res-card">
+        @if($showPayment || $booking->cancellation_reason)
+        <section class="res-card res-summary">
+            @if($booking->cancellation_reason)
+                <p class="res-reason"><strong>Cancellation reason</strong> {{ $booking->cancellation_reason }}</p>
+            @endif
+            @if($showPayment)
+            <div class="res-payment-body">
             <h2>Payment summary</h2>
             <dl class="res-payment">
-                <div><dt>Booking amount</dt><dd>{{ $money($booking->total_price) }}</dd></div>
-                @if($financial && $entries->contains('transaction_type','provider_earning'))
+                @if($cancelled)
+                    @foreach([($financial ? 'compensation' : 'platform_advance') => 'Compensation recorded', 'cancellation_penalty' => 'Cancellation penalty', 'refund' => 'Refund'] as $type => $caption)
+                        @php
+                            $amount = $entries->where('transaction_type',$type)->where('status','!=','failed')->sum('amount');
+                        @endphp
+                        @if($amount > 0)<div><dt>{{ $caption }}</dt><dd>{{ $money($amount) }}</dd></div>@endif
+                    @endforeach
+                    @if($financial && $settlement)
+                        <div class="res-stop"><dt>Settlement status</dt><dd data-state="{{ $settlement }}">@if($settlement === 'cancelled')⊗ @endif{{ ucfirst($settlement) }}</dd></div>
+                    @endif
+                @elseif($financial && $entries->contains('transaction_type','provider_earning'))
                     <div><dt>Platform commission</dt><dd>−{{ $money($net('platform_commission','platform')) }}</dd></div>
                     <div class="res-net"><dt>Provider earnings</dt><dd>{{ $money($net('provider_earning','provider')) }}</dd></div>
                 @endif
             </dl>
-            @if(!$providerAccess && $booking->parent_id)<a class="btn secondary" href="{{ route('checkout',$booking->parent_id) }}">View invoice</a>@endif
+            </div>
+            @endif
         </section>
-        @if($financial && $settlement)
-            <section class="res-card">
+        @endif
+        @if(!$cancelled && $financial && $settlement)
+            <section class="res-card res-settlement">
                 <h2>Settlement details</h2>
                 @if($settlement === 'cancelled')
                     <p data-state="cancelled">Settlement cancelled</p>

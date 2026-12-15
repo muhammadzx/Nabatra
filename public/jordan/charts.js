@@ -6,6 +6,7 @@ export function drawCharts(root) {
     mounted.forEach(chart=>chart.destroy());
     mounted=[];
     if(!globalThis.Chart)return;
+    globalThis.Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--site-font').trim();
     for(const figure of all('[data-chart]',root)) {
         const rows=JSON.parse(figure.dataset.chart);
         if(!rows.length)continue;

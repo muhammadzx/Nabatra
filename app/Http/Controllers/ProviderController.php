@@ -103,8 +103,7 @@ class ProviderController extends Controller
                 ? ['places' => Catalog::destinations()->get(), 'covered' => $profile->destinationAssignments()->where('is_active', true)->where('is_deleted', false)->pluck('destination_id')->all(),
                     'languages' => $profile->languages()->where('is_active', true)->where('is_deleted', false)->pluck('language_code')->all()] : abort(404),
             'calendar' => $this->calendar($request, $bookings),
-            'bookings' => ['records' => $bookings
-                ->orderByDesc('start_at')->paginate(15)->withQueryString()],
+            'bookings' => $this->bookingList($request, $bookings),
             'reviews' => ['records' => \App\Models\Review::whereHas('booking.service', fn ($query) => $query->where('provider_id', $profile->id))
                 ->where('status', 'published')->with('booking')->latest()->paginate(15)],
             'wallet' => ['records' => $profile->transactions()->where(function ($query) {
@@ -115,6 +114,35 @@ class ProviderController extends Controller
         };
 
         return view('jordan.live.provider', $data + compact('tab', 'profile'));
+    }
+
+    private function bookingList(Request $request, $bookings): array
+    {
+        $filters = ['all', 'pending', 'confirmed', 'completed', 'cancelled'];
+        $filter = in_array($request->query('status'), $filters, true) ? $request->query('status') : 'all';
+        $search = trim($request->string('q')->limit(120, '')->toString());
+        $status = "CASE WHEN status = 'confirmed' AND end_at < ? THEN 'completed' ELSE status END";
+        $asOf = now();
+        $counts = (clone $bookings)->selectRaw("$status as display_status, count(*) as quantity", [$asOf])
+            ->groupBy('display_status')->get()->pluck('quantity', 'display_status');
+        if ($filter !== 'all') {
+            $bookings->whereRaw("$status = ?", [$asOf, $filter]);
+        }
+        if ($search !== '') {
+            $bookings->where(function ($query) use ($search) {
+                $query->where('booking_number', 'like', '%'.ltrim($search, '#').'%')
+                    ->orWhereHas('user', function ($users) use ($search) {
+                        foreach (preg_split('/\s+/u', $search) as $word) {
+                            $users->where(fn ($name) => $name->where('first_name', 'like', "%$word%")
+                                ->orWhere('last_name', 'like', "%$word%"));
+                        }
+                    });
+            });
+        }
+        $records = $bookings->with('user')->select('bookings.*')->selectRaw("$status as display_status", [$asOf])
+            ->orderByDesc('start_at')->orderByDesc('id')->paginate(10)->withQueryString();
+
+        return compact('records','filters','filter','search','counts');
     }
 
     private function calendar(Request $request, $bookings): array
