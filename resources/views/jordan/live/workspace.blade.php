@@ -2,6 +2,7 @@
 @section('platform')
 @php
 $accountOverview = $workspace === 'account' && $tab === 'overview';
+$providerWorkspace = $workspace === 'provider';
 $providerOverview = $workspace === 'provider' && $tab === 'overview';
 $providerNavIcons = [
     'overview'=>'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -18,7 +19,7 @@ $providerNavIcons = [
     'profile'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 ];
 @endphp
-<div class="dashboard{{ $workspace === 'account' ? ' account-dashboard' : '' }}{{ $accountOverview ? ' account-overview' : '' }}{{ $providerOverview ? ' provider-dashboard' : '' }}">
+<div class="dashboard{{ $workspace === 'account' ? ' account-dashboard' : '' }}{{ $accountOverview ? ' account-overview' : '' }}{{ $providerWorkspace ? ' provider-dashboard' : '' }}{{ $providerOverview ? ' provider-dashboard--overview' : '' }}">
     <aside class="panel workspace-sidebar">
         @if($workspace === 'provider')
             <div class="provider-sidebar__identity">

@@ -390,6 +390,13 @@ body.tourism-theme .provider-dashboard .workspace-sidebar {
     background: rgb(32 41 35 / 92%);
     border-radius: 12px;
 }
+body.tourism-theme .provider-dashboard .panel {
+    padding: 16px;
+    border: 1px solid rgb(215 167 120 / 23%);
+    border-radius: 12px;
+    background: rgb(32 41 35 / 93%);
+    box-shadow: none;
+}
 .provider-sidebar__identity {
     display: flex;
     align-items: center;
@@ -420,7 +427,7 @@ body.tourism-theme .provider-dashboard .workspace-sidebar {
 .provider-sidebar__link { display: flex; align-items: center; gap: 12px; min-height: 44px; direction: ltr; text-align: left; }
 .provider-sidebar__link svg { flex: 0 0 18px; width: 18px; height: 18px; color: #a9b5aa; }
 .tourism-theme .provider-sidebar__link[aria-current] svg { color: #edbd96; }
-.provider-dashboard .dash-main { gap: 0; }
+.provider-dashboard--overview .dash-main { gap: 0; }
 .provider-overview { display: grid; gap: 16px; min-width: 0; }
 .provider-overview__heading,
 .provider-overview__panel-title {
