@@ -58,4 +58,4 @@
         </table>
     </div>
 @endif
-@include('jordan.live.pager', ['centered' => true])
+@include('jordan.live.pager')

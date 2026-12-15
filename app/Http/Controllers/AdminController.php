@@ -115,7 +115,7 @@ class AdminController extends Controller
                 $profile->user->forceFill(['role' => 'provider'])->save();
             }
             app(BookingLedger::class)->notify($profile->user, 'Provider application '.$data['verification_status'],
-                $profile->rejection_reason ?? 'Your provider workspace is available.', $approved ? '/provider' : '/provider/apply/rejected');
+                $profile->rejection_reason ?? 'Your provider workspace is available.', $approved ? '/provider' : '/provider/apply/rejected', 'system');
         }, 3);
     }
 

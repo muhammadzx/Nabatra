@@ -84,21 +84,7 @@
                 </ul>
             @endif
         </div>
-        @if($trips->hasPages())
-            <nav class="trip-planner-saved__pagination" aria-label="Saved trips pages">
-                @if($trips->onFirstPage())
-                    <button class="btn secondary" type="button" disabled>Previous</button>
-                @else
-                    <a class="btn secondary" href="{{ $trips->previousPageUrl() }}" data-saved-trips-link rel="prev">Previous</a>
-                @endif
-                <span data-saved-trips-status tabindex="-1">Page {{ $trips->currentPage() }} of {{ $trips->lastPage() }}</span>
-                @if($trips->hasMorePages())
-                    <a class="btn secondary" href="{{ $trips->nextPageUrl() }}" data-saved-trips-link rel="next">Next</a>
-                @else
-                    <button class="btn secondary" type="button" disabled>Next</button>
-                @endif
-            </nav>
-        @endif
+        @include('jordan.live.pager', ['records' => $trips, 'savedTrips' => true])
     </div>
 </aside></div>
 @endsection

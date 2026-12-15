@@ -30,8 +30,11 @@
                         </td>
                         <td><span class="record-summary__status {{ $row->read_at ? 'record-summary__status--neutral' : '' }}">{{ $row->read_at ? 'Read' : 'Unread' }}</span></td>
                         <td>
-                            @if($row->action_url)
-                                <a class="btn secondary" href="{{ $row->action_url }}">Open</a>
+                            @if($row->action_url || !$row->read_at)
+                                <form method="post" action="{{ route('account.notification.open', $row->id) }}">
+                                    @csrf
+                                    <button class="btn secondary">{{ $row->action_url ? 'Open' : 'Mark as read' }}</button>
+                                </form>
                             @else
                                 <span class="muted">—</span>
                             @endif
@@ -42,4 +45,4 @@
         </table>
     </div>
 @endif
-@include('jordan.live.pager', ['centered' => true])
+@include('jordan.live.pager')

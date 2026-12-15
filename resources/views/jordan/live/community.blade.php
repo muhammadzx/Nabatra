@@ -45,7 +45,7 @@
                 <p class="empty" data-community-empty>No conversations to show.</p>
             @endforelse
         </div>
-        @include('jordan.live.pager', ['records' => $posts, 'centered' => true])
+        @include('jordan.live.pager', ['records' => $posts])
     </div>
 
     <aside class="community-layout__aside">

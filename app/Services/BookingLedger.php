@@ -32,8 +32,8 @@ class BookingLedger
         }
     }
 
-    public function notify(User $owner, string $title, string $message, string $url): void
+    public function notify(User $owner, string $title, string $message, string $url, string $type = 'booking'): void
     {
-        $owner->notifications()->create(['title' => $title, 'message' => $message, 'type' => 'booking', 'action_url' => $url]);
+        $owner->notifications()->create(['title' => $title, 'message' => $message, 'type' => $type, 'action_url' => $url]);
     }
 }

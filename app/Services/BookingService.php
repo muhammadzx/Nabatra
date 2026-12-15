@@ -74,8 +74,10 @@ class BookingService
             $this->require($scenario === 'approved', 'The test payment was declined. No bookings were confirmed.');
             $order->update(['total_price' => $order->children()->sum('total_price'), 'status' => 'paid', 'confirmed_at' => now()]);
             $this->ledger->record($order, 'payment', 'tourist', 'booking_funds', (float) $order->total_price, ['user_id' => $user->id]);
-            foreach ($order->children()->with('service')->get() as $booking) {
+            foreach ($order->children()->with('service.provider.user')->get() as $booking) {
                 $this->ledger->distribute($booking, (float) $booking->total_price);
+                $this->ledger->notify($booking->service->provider->user, 'New booking confirmed',
+                    $user->first_name.' '.$user->last_name.' booked '.$booking->service_name.'.', route('checkout', $booking, false));
             }
             $trip?->update(['status' => 'booked']);
             $this->ledger->notify($user, 'Booking confirmed', $order->booking_number, route('checkout', $order, false));
@@ -125,6 +127,8 @@ class BookingService
                 $order->update(['status' => 'cancelled']);
             }
             $this->ledger->notify($booking->user, 'Booking cancelled', $booking->service_name, route('account', 'bookings', false));
+            $this->ledger->notify($booking->service->provider->user, 'Booking cancelled',
+                $booking->service_name.' · '.$booking->booking_number, route('checkout', $booking, false));
         }, 3);
     }
 
@@ -209,6 +213,9 @@ class BookingService
                 }
             }
             $booking->update(['settlement_status' => 'settled']);
+            $this->ledger->notify($provider->user, 'Settlement completed',
+                'JOD '.number_format($available, 3).' settled for '.$booking->booking_number.'.',
+                route('provider', ['wallet', 'view' => 'settlements'], false), 'settlement');
         }, 3);
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\ProviderProfile;
+use App\Models\Review;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Catalog;
@@ -104,16 +105,68 @@ class ProviderController extends Controller
                     'languages' => $profile->languages()->where('is_active', true)->where('is_deleted', false)->pluck('language_code')->all()] : abort(404),
             'calendar' => $this->calendar($request, $bookings),
             'bookings' => $this->bookingList($request, $bookings),
-            'reviews' => ['records' => \App\Models\Review::whereHas('booking.service', fn ($query) => $query->where('provider_id', $profile->id))
-                ->where('status', 'published')->with('booking')->latest()->paginate(15)],
-            'wallet' => ['records' => $profile->transactions()->where(function ($query) {
-                $query->where('transaction_type', '!=', 'objection')->orWhere('status', '!=', 'submitted');
-            })->with('booking')->latest()->paginate(20), 'counts' => $this->wallet($profile)],
-            'notifications' => ['records' => $request->user()->notifications()->latest()->paginate(15)],
+            'reviews' => $this->reviewList($request, $profile),
+            'wallet' => $this->walletPage($request, $profile, $bookings),
+            'notifications' => $this->notificationList($request),
             default => abort(404),
         };
 
+        if (isset($data['redirectPage'])) {
+            return redirect()->to($data['redirectPage']);
+        }
+
         return view('jordan.live.provider', $data + compact('tab', 'profile'));
+    }
+
+    private function notificationList(Request $request): array
+    {
+        $notifications = $request->user()->notifications();
+        $unread = (clone $notifications)->whereNull('read_at')->count();
+        $filters = ['all', 'unread', 'bookings', 'payments', 'reviews', 'system'];
+        $filter = in_array($request->query('filter'), $filters, true) ? $request->query('filter') : 'all';
+        // Older application decisions were saved as booking notifications.
+        $category = "CASE
+            WHEN title LIKE 'Provider application %' THEN 'system'
+            WHEN type IN ('booking','bookings') THEN 'bookings'
+            WHEN type IN ('payment','payments','settlement','refund','objection') THEN 'payments'
+            WHEN type IN ('review','reviews') THEN 'reviews'
+            ELSE 'system' END";
+        $records = $notifications->select('notifications.*')->selectRaw("$category AS category")
+            ->when($filter === 'unread', fn ($q) => $q->whereNull('read_at'))
+            ->when(!in_array($filter, ['all','unread'], true), fn ($q) => $q->whereRaw("$category = ?", [$filter]))
+            ->latest()->orderByDesc('id')->paginate(6)->withQueryString();
+        if ($records->currentPage() > $records->lastPage()) {
+            return ['redirectPage' => $records->url($records->lastPage())];
+        }
+
+        return compact('records', 'filters', 'filter', 'unread');
+    }
+
+    private function reviewList(Request $request, ProviderProfile $profile): array
+    {
+        $reviews = Review::where('reviews.status', 'published')
+            ->whereHas('booking.service', fn ($query) => $query->where('provider_id', $profile->id));
+        $services = (clone $reviews)->join('bookings', 'bookings.id', '=', 'reviews.booking_id')
+            ->selectRaw('bookings.service_id, MAX(bookings.service_name) as label')
+            ->groupBy('bookings.service_id')->orderBy('label')->pluck('label', 'service_id');
+        $service = $request->integer('service');
+        if ($services->has($service)) {
+            $reviews->whereHas('booking', fn ($query) => $query->where('service_id', $service));
+        } else {
+            $service = 0;
+        }
+
+        // Keep the full distribution visible when filtering the list by stars.
+        $distribution = (clone $reviews)->selectRaw('rating, COUNT(*) as total')
+            ->groupBy('rating')->pluck('total', 'rating');
+        $total = $distribution->sum();
+        $average = $total ? $distribution->map(fn ($count, $stars) => $stars * $count)->sum() / $total : 0;
+        $rating = $request->integer('rating');
+        $rating = $rating >= 1 && $rating <= 5 ? $rating : 0;
+        $records = $reviews->when($rating, fn ($query) => $query->where('rating', $rating))
+            ->with('booking.user')->latest()->orderByDesc('id')->paginate(15)->withQueryString();
+
+        return compact('records', 'services', 'service', 'rating', 'distribution', 'total', 'average');
     }
 
     private function bookingList(Request $request, $bookings): array
@@ -566,6 +619,36 @@ class ProviderController extends Controller
         }
     }
 
+    private function walletPage(Request $request, ProviderProfile $profile, $bookings): array
+    {
+        $wallet = $this->wallet($profile);
+        $settlements = $request->query('view') === 'settlements';
+        $transactions = $profile->transactions()->where(function ($query) {
+            $query->where('transaction_type', '!=', 'objection')->orWhere('status', '!=', 'submitted');
+        });
+        $net = "SUM(CASE WHEN transaction_type = 'provider_earning' THEN amount
+            WHEN (transaction_type = 'refund_adjustment' AND source_party = 'provider')
+                OR transaction_type = 'penalty_recovery' THEN -amount ELSE 0 END)";
+        $amounts = $profile->transactions()->select('booking_id')->selectRaw("$net AS net_amount")->groupBy('booking_id');
+        $schedule = $bookings->joinSub($amounts, 'earnings', 'earnings.booking_id', '=', 'bookings.id')
+            ->select('bookings.*', 'earnings.net_amount')->whereIn('settlement_status', ['settled','pending','frozen']);
+        $next = (clone $schedule)->where('settlement_status', 'pending')->where('status', 'completed')
+            ->whereNotNull('settlement_due_at')->where('net_amount', '>', 0)
+            ->select(DB::raw('DATE(settlement_due_at) AS due_day, SUM(net_amount) AS eligible'))
+            ->groupByRaw('DATE(settlement_due_at)')->orderBy('due_day')->first();
+
+        $options = $settlements ? ['pending', 'frozen', 'settled']
+            : (clone $transactions)->distinct()->orderBy('transaction_type')->pluck('transaction_type')->all();
+        $filter = in_array($request->query('filter'), $options, true) ? $request->query('filter') : null;
+        $query = $settlements ? $schedule->orderByDesc('settlement_due_at') : $transactions->with('booking')->latest();
+        if ($filter) {
+            $query->where($settlements ? 'settlement_status' : 'transaction_type', $filter);
+        }
+        $records = $query->orderByDesc('id')->paginate(6)->withQueryString();
+
+        return compact('wallet', 'settlements', 'options', 'filter', 'records', 'next');
+    }
+
     private function wallet(ProviderProfile $profile): array
     {
         $rows = $profile->transactions()->with('booking')->get();
@@ -604,6 +687,8 @@ class ProviderController extends Controller
             }
         }
         $result['Future earnings deductions'] = $result['Outstanding penalties'];
+        $result['Total settled earnings'] = $result['Settled earnings'] + $rows
+            ->where('transaction_type', 'penalty_recovery')->where('booking.settlement_status', 'settled')->sum('amount');
 
         return array_map(fn ($value) => 'JOD '.number_format($value, 3), $result);
     }

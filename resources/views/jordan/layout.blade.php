@@ -40,7 +40,15 @@
     </nav>
         <div class="tourism-header-actions">
             <a href="{{ $destinationIndex ? '#destination-filters' : route('destinations').'#destination-filters' }}" aria-label="Search destinations"><span class="tourism-search-icon" aria-hidden="true"></span></a>
-            <a href="{{ route('account', 'notifications') }}" aria-label="Notifications"><span class="tourism-bell" aria-hidden="true"></span></a>
+            @auth
+                @php($bellCount = auth()->user()->notifications()->whereNull('read_at')->count())
+                <button type="button" class="notification-bell" popovertarget="recent-notifications" aria-label="Notifications, {{ $bellCount }} unread">
+                    <span class="tourism-bell" aria-hidden="true"></span>
+                    <span class="notification-count" data-count-url="{{ route('account.notification.count') }}" @if(!$bellCount) hidden @endif>{{ $bellCount > 99 ? '99+' : $bellCount }}</span>
+                </button>
+            @else
+                <a href="{{ route('account', 'notifications') }}" aria-label="Notifications"><span class="tourism-bell" aria-hidden="true"></span></a>
+            @endauth
             <a href="{{ route('account', 'favorites') }}" aria-label="Favorites"><span aria-hidden="true">♡</span></a>
             @auth
                 <div class="tourism-account">
@@ -60,6 +68,13 @@
             @endauth
         </div>
 </header>
+@auth
+    <section id="recent-notifications" popover aria-label="Recent notifications">
+        <strong>Notifications</strong>
+        <div data-recent-list aria-live="polite"><p>Loading notifications…</p></div>
+        <a href="{{ route(auth()->user()->role === 'provider' ? 'provider' : 'account', 'notifications') }}">View all notifications</a>
+    </section>
+@endauth
 @yield('content')
 @if(session('message'))
     <p class="flash-toast" role="status">{{ session('message') }}</p>
@@ -103,6 +118,9 @@
     };
 </script>
 @stack('scripts')
+@auth
+    <script type="module" src="{{ asset('jordan/notifications.js') }}?v={{ filemtime(public_path('jordan/notifications.js')) }}"></script>
+@endauth
 @if($showParticles)
     <script type="module" src="{{ asset('jordan/tourism-particles.js') }}"></script>
 @endif

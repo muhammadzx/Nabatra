@@ -78,13 +78,16 @@ class CommunityController extends Controller
             $original = Post::where('status', 'published')->whereNull('parent_id')
                 ->lockForUpdate()->findOrFail($post->shared_post_id ?? $post->id);
 
-            return $request->user()->posts()->create([
+            $share = $request->user()->posts()->create([
                 'shared_post_id' => $original->id,
                 'destination_id' => $original->destination_id,
                 'content' => $data['content'] ?? '',
                 'post_type' => 'discussion',
                 'status' => 'published',
             ]);
+            $this->notifyAuthor($original, $request->user(), 'Post shared', 'shared your post.', $share);
+
+            return $share;
         });
 
         if ($request->expectsJson()) {
@@ -127,6 +130,11 @@ class CommunityController extends Controller
                 $post->media()->create(['image_path' => 'storage/'.$path, 'is_primary' => $index === 0, 'sort_order' => $index]);
             }
 
+            if ($parent && $post->status === 'published') {
+                $this->notifyAuthor($parent, $request->user(), $parent->parent_id ? 'New reply' : 'New comment',
+                    '· '.str($post->content)->limit(140));
+            }
+
             return $post;
         });
 
@@ -163,6 +171,9 @@ class CommunityController extends Controller
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             $reaction = $user->reactions()->firstOrNew(['post_id' => $post->id, 'reaction_type' => 'helpful']);
             $reaction->forceFill(['is_active' => ! $reaction->exists || ! $reaction->is_active, 'is_deleted' => false])->save();
+            if ($reaction->wasRecentlyCreated) {
+                $this->notifyAuthor($post, $user, 'New reaction', $post->parent_id ? 'liked your comment.' : 'liked your post.');
+            }
         });
 
         if ($request->expectsJson()) {
@@ -170,6 +181,21 @@ class CommunityController extends Controller
         }
 
         return back();
+    }
+
+    private function notifyAuthor(Post $post, User $actor, string $title, string $message, ?Post $target = null): void
+    {
+        if ($post->user_id == $actor->id) {
+            return;
+        }
+        $target ??= $post;
+        while ($target->parent) {
+            $target = $target->parent;
+        }
+        $post->user->notifications()->create([
+            'type' => 'community', 'title' => $title, 'message' => $actor->first_name.' '.$message,
+            'action_url' => route('community', $target, false),
+        ]);
     }
 
     private function isVisible(Post $post): bool

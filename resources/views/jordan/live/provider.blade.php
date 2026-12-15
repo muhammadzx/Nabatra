@@ -78,9 +78,9 @@
         </div>
     </section>
 @else
-@if(!in_array($tab, ['profile', 'services', 'resources', 'availability', 'calendar', 'bookings'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
+@if(in_array($tab, ['settings','coverage'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
 @if($tab==='notifications')
-    @include('jordan.live.notifications')
+    @include('jordan.live.provider-notifications')
 @elseif($tab==='settings')
     @include('jordan.live.settings')
 @elseif($tab==='coverage')
@@ -339,18 +339,14 @@
     @include('jordan.live.provider-calendar')
 @elseif($tab==='bookings')
     @include('jordan.live.provider-bookings')
+@elseif($tab==='reviews')
+    @include('jordan.live.provider-reviews')
+@elseif($tab==='wallet')
+    @include('jordan.live.provider-wallet')
 @else
-    @if($tab==='wallet')<p class="notice">Informational wallet. Standalone services settle after 30 days, and trips settle 30 days after the end of the trip. Open objections freeze their booking earnings.</p>@endif
     @forelse($records as $row)
         <article class="panel">
-            @if($tab==='wallet')
-                @include('jordan.live.record-summary', ['title' => str($row->transaction_type)->headline(), 'status' => str($row->status)->headline(), 'facts' => ['Service' => $row->booking->service_name, 'Amount' => $row->amount !== null ? 'JOD '.$row->amount : null], 'url' => route('checkout', $row->booking), 'action' => 'View booking'])
-            @elseif($tab==='reviews')
-                @include('jordan.live.record-summary', ['title' => $row->booking->service_name, 'facts' => ['Rating' => $row->rating.'/5']])
-                <p>{{ $row->comment }}</p>
-            @else
-                @include('jordan.live.booking-record', ['bookingRecord' => $row])
-            @endif
+            @include('jordan.live.booking-record', ['bookingRecord' => $row])
         </article>
     @empty <p class="empty">There are no records to show.</p> @endforelse
     @include('jordan.live.pager')

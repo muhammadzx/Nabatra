@@ -120,6 +120,9 @@ class BookingController extends Controller
             $locked = Booking::lockForUpdate()->findOrFail($booking->id);
             abort_unless($bookings->isCompleted($locked) && ! $locked->review()->exists(), 422);
             $locked->review()->create($values + ['status' => 'published']);
+            app(\App\Services\BookingLedger::class)->notify($locked->service->provider->user, 'New customer review',
+                $locked->user->first_name.' rated '.$locked->service_name.' '.$values['rating'].'/5.',
+                route('provider', ['reviews', 'service' => $locked->service_id], false), 'review');
         });
 
         return back()->with('message', 'Your review was published.');

@@ -12,7 +12,7 @@
     @empty
         <p class="empty">No public posts yet.</p>
     @endforelse
-    @include('jordan.live.pager', ['records' => $posts, 'centered' => true])
+    @include('jordan.live.pager', ['records' => $posts])
 </div>
 @endsection
 @push('scripts')

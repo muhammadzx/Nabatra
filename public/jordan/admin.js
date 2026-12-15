@@ -53,7 +53,19 @@ function listing(tab) {
     filters.page=Math.min(filters.page,pages);
     const pageRows=rows.slice((filters.page-1)*perPage,filters.page*perPage);
     const form=`<form class="panel filters-row" data-form="admin-filter">${field('Search records','q','search',filters.q,'placeholder="Name, reference or keyword"')}${select('Status','status',[[ '', 'All statuses'],...statuses.map(value=>[value,words(value)])],filters.status)}${select('Sort by','sort',[['new','Newest first'],['az','Name A–Z']],filters.sort)}<button class="btn">Apply filters</button></form>`;
-    const pager=`<div class="actions pagination" aria-label="Pagination"><span role="status">${rows.length} records · Page ${filters.page} of ${pages}</span>${filters.page>1?button('Previous','admin-page',filters.page-1):''}${filters.page<pages?button('Next','admin-page',filters.page+1):''}</div>`;
+    const current=filters.page;
+    const start=Math.max(1,Math.min(current-2,pages-4));
+    const numbers=pages<=7
+        ? Array.from({length:pages},(_,i)=>i+1)
+        : [...new Set([1,...Array.from({length:5},(_,i)=>start+i),pages])];
+    const links=numbers.map((page,i)=>{
+        const gap=page>numbers[i-1]+1?'<span aria-hidden="true">…</span>':'';
+        return gap+(page===current
+            ? `<span class="btn pagination__number" aria-current="page" aria-label="Page ${page}">${page}</span>`
+            : button(page,'admin-page',page,'secondary pagination__number'));
+    }).join('');
+    const pager=`<span class="sr-only" role="status">${rows.length} records · Page ${current} of ${pages}</span>`+
+        (pages>1?`<nav class="actions pagination pagination--centered" aria-label="Pagination">${current>1?button('Previous','admin-page',current-1):''}${links}${current<pages?button('Next','admin-page',current+1):''}</nav>`:'');
     return form+records(tab,pageRows)+pager;
 }
 function records(tab,rows) {

@@ -47,6 +47,8 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/account/{tab?}', [AccountController::class, 'index'])->name('account');
     Route::post('/account/settings', [AccountController::class, 'settings'])->name('account.settings');
     Route::post('/account/notifications/read', [AccountController::class, 'readNotifications'])->name('account.read');
+    Route::get('/account/notifications/count', [AccountController::class, 'notificationCount'])->name('account.notification.count');
+    Route::post('/account/notifications/{id}/open', [AccountController::class, 'openNotification'])->whereNumber('id')->name('account.notification.open');
     Route::post('/account/favorites/{kind}/{id}', [AccountController::class, 'favorite'])->whereNumber('id')->name('account.favorite');
     Route::post('/community/{parent?}', [CommunityController::class, 'store'])->whereNumber('parent')->middleware('throttle:20,1')->name('community.store');
     Route::post('/community/{post}/reaction', [CommunityController::class, 'react'])->whereNumber('post')->name('community.react');

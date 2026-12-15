@@ -103,6 +103,31 @@ class AccountController extends Controller
         return back()->with('message', 'Profile updated.');
     }
 
+    public function notificationCount(Request $request)
+    {
+        $data = ['unread' => $request->user()->notifications()->whereNull('read_at')->count()];
+        if ($request->boolean('recent')) {
+            $items = $request->user()->notifications()->latest()->orderByDesc('id')->limit(5)->get();
+            $data['recent'] = view('jordan.live.recent-notifications', compact('items'))->render();
+        }
+
+        return response()->json($data)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function openNotification(Request $request, int $id)
+    {
+        $notification = $request->user()->notifications()->findOrFail($id);
+        if (!$notification->read_at) {
+            $notification->update(['read_at' => now()]);
+        }
+        $path = $notification->action_url;
+        if ($path && str_starts_with($path, '/') && !str_starts_with($path, '//') && !str_contains($path, '\\')) {
+            return redirect()->to($path);
+        }
+
+        return back();
+    }
+
     public function readNotifications(Request $request)
     {
         $request->user()->notifications()->whereNull('read_at')->update(['read_at' => now()]);

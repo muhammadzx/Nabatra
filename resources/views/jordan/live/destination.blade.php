@@ -47,7 +47,7 @@
 </div>
 <h2 id="nearby-experiences">Nearby experiences and guides</h2>
 <div class="grid">@forelse($services as $record) @include('jordan.live.card', ['nearbyCard' => true]) @empty <p class="empty">There are no current listings for this destination.</p> @endforelse</div>
-@include('jordan.live.pager', ['records' => $services, 'centered' => true])
+@include('jordan.live.pager', ['records' => $services])
 <section class="panel stack destination-reviews" id="traveler-reviews">
     <h2>Reviews of experiences at this destination</h2>
     @if($reviews->isNotEmpty())
@@ -68,7 +68,7 @@
     @else
         <p class="empty">There are no published experience reviews for this destination.</p>
     @endif
-    @include('jordan.live.pager', ['records' => $reviews, 'centered' => true])
+    @include('jordan.live.pager', ['records' => $reviews])
 </section>
 @endsection
 @push('scripts')
