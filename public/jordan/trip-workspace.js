@@ -96,11 +96,11 @@ if (workspace) {
         showView(link.dataset.tripView);
         history.replaceState(null, '', link.hash);
     });
-    document.addEventListener('submit', event => {
+    document.addEventListener('submit', async event => {
         const form = event.target.closest('#trip-workspace [data-trip-form], #trip-picker [data-trip-form]');
         if (!form) return;
         event.preventDefault();
-        if (form.dataset.tripConfirm && !window.confirm(form.dataset.tripConfirm)) return;
+        if (form.dataset.tripConfirm && !await window.confirmAction('Confirm removal', form.dataset.tripConfirm, 'Remove')) return;
         save(form.action, new FormData(form, event.submitter), form.dataset.tripConfirm ? 'Item removed.' : 'Itinerary updated.');
     });
     document.addEventListener('dragstart', event => {

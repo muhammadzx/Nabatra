@@ -12,7 +12,7 @@
 </head>
 <body class="@yield('body', 'inner tourism-theme')">
 @php($landingPage = request()->routeIs('home'))
-@php($showParticles = ! $landingPage)
+@php($showParticles = ! $landingPage && ! View::hasSection('staticBookingBackground'))
 @php($destinationIndex = request()->routeIs('destinations') && ! request()->route('detail'))
 @if($showParticles)
     <canvas class="tourism-particles" aria-hidden="true" hidden></canvas>
@@ -75,6 +75,31 @@
     <div><a href="{{ route('account') }}">Tourist account</a><a href="{{ route('provider', 'apply') }}">Become a provider</a><a href="{{ route('provider') }}">Provider workspace</a><a href="{{ route('admin') }}">Admin workspace</a><a href="{{ route('credits') }}">Image credits</a></div>
     <small>Jordan Smart Tourism · Payments use the test gateway.</small>
 </footer>
+<dialog id="site-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <div>
+        <button type="button" autofocus>Cancel</button>
+        <button type="button" data-accept></button>
+    </div>
+</dialog>
+<script>
+    window.confirmAction = (title, message, action) => {
+        const dialog = document.getElementById('site-confirm');
+        if (dialog.open) return Promise.resolve(false);
+        dialog.querySelector('h2').textContent = title;
+        dialog.querySelector('p').textContent = message;
+        const accept = dialog.querySelector('[data-accept]');
+        accept.textContent = action;
+        accept.onclick = () => dialog.close('accept');
+        dialog.querySelector('[autofocus]').onclick = () => dialog.close('cancel');
+        dialog.returnValue = '';
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept'), {once:true});
+            dialog.showModal();
+        });
+    };
+</script>
 @stack('scripts')
 @if($showParticles)
     <script type="module" src="{{ asset('jordan/tourism-particles.js') }}"></script>

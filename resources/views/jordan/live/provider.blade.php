@@ -78,7 +78,7 @@
         </div>
     </section>
 @else
-@if(!in_array($tab, ['profile', 'services', 'resources'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
+@if(!in_array($tab, ['profile', 'services', 'resources', 'availability', 'calendar'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
 @if($tab==='notifications')
     @include('jordan.live.notifications')
 @elseif($tab==='settings')
@@ -252,7 +252,7 @@
                                     </svg>
                                 </summary><div role="menu">
                                 <a role="menuitem" href="{{ route('marketplace',$row->id) }}">View service</a>
-                                <a role="menuitem" href="{{ route('provider','availability') }}">Manage availability</a>
+                                <a role="menuitem" href="{{ route('provider',['availability','service'=>$row->id]) }}">Manage availability</a>
                                 <form method="POST" action="{{ route('provider.save', ['service-status', $row->id]) }}"
                                       data-name="{{ $row->name }}" @if($row->status === 'active') data-confirm-deactivation @endif>
                                     @csrf
@@ -334,61 +334,10 @@
 @elseif($tab==='resources')
     @include('jordan.live.provider-resources')
 @elseif($tab==='availability')
-    @php
-        $status = ['active'=>'Active','inactive'=>'Inactive'];
-        $yes = [1=>'Yes',0=>'No'];
-        $fields = match($tab) {
-            'services'=>[
-                'name'=>['Name','text',null,true],'description'=>['Description','textarea',null,true],
-                'category_id'=>['Category','select',$categories->pluck('name','id')->all(),true],
-                'destination_id'=>['Destination','select',$places->pluck('name','id')->all()],
-                'service_type'=>['Service type','select',$profile->provider_type==='guide'?['guide'=>'Guide']:['hotel'=>'Hotel','camp'=>'Camp','guesthouse'=>'Guesthouse','restaurant'=>'Restaurant','activity'=>'Activity'],true],
-                'price'=>['Price (JOD)','number','.001',true],
-                'pricing_type'=>['Unit','select',['person'=>'Person','group'=>'Group','night'=>'Night','day'=>'Day','hour'=>'Hour','booking'=>'Booking'],true],
-                'booking_type'=>['Availability model','select',['resource'=>'Resource','appointment'=>'Appointment','capacity'=>'Capacity','full_day'=>'Full day'],true],
-                'max_participants'=>['Participants','number',1,true],'duration_minutes'=>['Duration (minutes)','number',1,true],
-                'requirements'=>['Requirements','textarea'],'status'=>['Status','select',$status,true],
-            ],
-            'resources'=>[
-                'name'=>['Resource name','text',null,true],'description'=>['Description','textarea'],
-                'service_id'=>['Service (leave blank for a vehicle)','select',$services->pluck('name','id')->all()],
-                'resource_type'=>['Type','select',$profile->provider_type==='guide'?['vehicle'=>'Vehicle']:['room'=>'Room','table'=>'Table','tent'=>'Tent'],true],
-                'resource_number'=>['Resource number','text'],'capacity'=>['Capacity','number',1,true],'price'=>['Price (JOD)','number','.001',true],
-                'beds_count'=>['Beds','number'],'vehicle_brand'=>['Vehicle brand','text'],'vehicle_model'=>['Vehicle model','text'],
-                'vehicle_year'=>['Vehicle year','number'],'luggage_capacity'=>['Luggage capacity','number'],
-                'has_air_conditioning'=>['Air conditioning','select',$yes],'status'=>['Status','select',$status,true],
-            ],
-            'availability'=>[
-                'service_id'=>['Service','select',$services->pluck('name','id')->all(),true],
-                'resource_id'=>['Resource','select',$resources->pluck('name','id')->all()],
-                'availability_type'=>['Rule type','select',['recurring'=>'Recurring','specific_date'=>'Specific date'],true],
-                'day_of_week'=>['Day of week','select',['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']],
-                'available_date'=>['Specific date','date'],'start_time'=>['Start','time',null,true],'end_time'=>['End','time',null,true],
-                'capacity'=>['Capacity override','number'],'is_available'=>['Open','select',$yes,true],'is_active'=>['Active','select',$yes,true],
-            ],
-        };
-    @endphp
-    <section class="panel"><details><summary>{{ match($tab){'services'=>'Add service','resources'=>'Add resource','availability'=>'Add availability rule'} }}</summary>
-        <form class="stack" method="POST" action="{{ route('provider.save',$tab) }}">@csrf
-            @include('jordan.live.work-fields',['values'=>array_replace(['status'=>'active','is_available'=>1,'is_active'=>1,'start_time'=>'09:00','end_time'=>'17:00'],old()),'fields'=>$fields])
-            <div><button class="btn">Create</button></div>
-        </form>
-    </details></section>
-    @forelse($records as $row)
-        <section class="panel"><details>
-            <summary class="record-summary__toggle"><span>{{ $row->name ?? $row->service?->name }}</span><span class="record-summary__status">{{ $row->status ? str($row->status)->headline() : ($row->is_available ? 'Open' : 'Blocked') }}</span></summary>
-            <form class="stack" method="POST" action="{{ route('provider.save',[$tab,$row->id]) }}">@csrf
-                @php($values = $row->getAttributes())
-                @if($tab==='availability')@php($values = array_replace($values,['start_time'=>substr($row->start_time,0,5),'end_time'=>substr($row->end_time,0,5)]))@endif
-                @include('jordan.live.work-fields',['values'=>$values,'fields'=>$fields])
-                <div><button class="btn">Save changes</button></div>
-            </form>
-        </details></section>
-    @empty<p class="empty">There are no records to show.</p>@endforelse
+    @include('jordan.live.provider-availability')
+@elseif($tab==='calendar')
+    @include('jordan.live.provider-calendar')
 @else
-    @if($tab==='calendar')
-        <form class="panel filters-row" method="GET" action="{{ route('provider','calendar') }}"><label>Calendar month<input type="month" name="month" value="{{ request('month',now()->format('Y-m')) }}"></label><button class="btn">Show month</button></form>
-    @endif
     @if($tab==='wallet')<p class="notice">Informational wallet. Standalone services settle after 30 days, and trips settle 30 days after the end of the trip. Open objections freeze their booking earnings.</p>@endif
     @forelse($records as $row)
         <article class="panel">

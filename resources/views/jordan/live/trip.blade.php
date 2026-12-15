@@ -144,6 +144,6 @@
     @include('jordan.live.trip-picker')
 @endif
 @push('scripts')
-    <script type="module" src="{{ asset('jordan/trip-workspace.js') }}"></script>
+    <script type="module" src="{{ asset('jordan/trip-workspace.js') }}?v={{ filemtime(public_path('jordan/trip-workspace.js')) }}"></script>
 @endpush
 @endsection

@@ -52,7 +52,7 @@
                             <summary aria-label="Actions for {{ $item->name }}">⋮</summary>
                             <div>
                                 <button type="button" data-id="{{ $item->id }}" data-unit="{{ json_encode($item->only($fields)) }}" data-url="{{ route('provider.save',['resources',$item->id]) }}">Edit resource</button>
-                                <a href="{{ route('provider','availability') }}">Manage availability</a>
+                                <a href="{{ route('provider',['availability','service'=>$item->service_id,'unit'=>$item->id]) }}">Manage availability</a>
                             </div>
                         </details></td>
                     </tr>

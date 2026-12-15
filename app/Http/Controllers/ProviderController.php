@@ -102,9 +102,8 @@ class ProviderController extends Controller
             'coverage' => $profile->provider_type === 'guide'
                 ? ['places' => Catalog::destinations()->get(), 'covered' => $profile->destinationAssignments()->where('is_active', true)->where('is_deleted', false)->pluck('destination_id')->all(),
                     'languages' => $profile->languages()->where('is_active', true)->where('is_deleted', false)->pluck('language_code')->all()] : abort(404),
-            'bookings', 'calendar' => ['records' => $bookings
-                ->when($tab === 'calendar' && preg_match('/^\d{4}-\d{2}$/D', $request->input('month', '')),
-                    fn ($query) => $query->where('start_at', 'like', $request->input('month').'-%'))
+            'calendar' => $this->calendar($request, $bookings),
+            'bookings' => ['records' => $bookings
                 ->orderByDesc('start_at')->paginate(15)->withQueryString()],
             'reviews' => ['records' => \App\Models\Review::whereHas('booking.service', fn ($query) => $query->where('provider_id', $profile->id))
                 ->where('status', 'published')->with('booking')->latest()->paginate(15)],
@@ -116,6 +115,26 @@ class ProviderController extends Controller
         };
 
         return view('jordan.live.provider', $data + compact('tab', 'profile'));
+    }
+
+    private function calendar(Request $request, $bookings): array
+    {
+        $date = $request->query('date', $request->filled('month') ? $request->string('month').'-01' : today()->toDateString());
+        $selected = validator(['date'=>$date], ['date'=>'required|date_format:Y-m-d'])->passes()
+            ? \Carbon\CarbonImmutable::parse($date) : \Carbon\CarbonImmutable::today();
+        $week = $request->query('view') === 'week';
+        $first = ($week ? $selected : $selected->startOfMonth())->startOfWeek(0);
+        $last = ($week ? $selected : $selected->endOfMonth())->endOfWeek(6)->startOfDay();
+        $records = $bookings->with(['user','resource'])->where('start_at','<',$last->addDay())
+            ->where(fn ($q) => $q->where('end_at','>',$first)->orWhere('start_at','>=',$first))
+            ->orderBy('start_at')->orderBy('id')->get();
+        $days = [];
+        for ($day = $first; $day <= $last; $day = $day->addDay()) {
+            $days[$day->toDateString()] = $records->filter(fn ($booking) =>
+                $booking->start_at->isSameDay($day) || ($booking->start_at < $day && $booking->end_at > $day));
+        }
+
+        return compact('selected','week','first','last','days','records');
     }
 
     private function overview(ProviderProfile $profile, $bookings): array
@@ -419,6 +438,10 @@ class ProviderController extends Controller
 
     private function availability(Request $request, ProviderProfile $profile, ?int $id): void
     {
+        if ($request->has('schedule_action')) {
+            $this->saveSchedule($request, $profile);
+            return;
+        }
         $data = $request->validate([
             'service_id' => 'required|integer', 'resource_id' => 'nullable|integer', 'availability_type' => 'required|in:recurring,specific_date',
             'day_of_week' => 'required_if:availability_type,recurring|nullable|integer|between:0,6',
@@ -431,8 +454,73 @@ class ProviderController extends Controller
             $resource = $profile->resources()->findOrFail($data['resource_id']);
             abort_unless($resource->service_id === $service->id || ($resource->resource_type === 'vehicle' && $service->service_type === 'guide'), 422);
         }
+        if ($data['availability_type'] === 'recurring') {
+            $data['available_date'] = null;
+        } else {
+            $data['day_of_week'] = null;
+        }
         $row = $id ? $profile->availabilityRules()->where('is_deleted', false)->findOrFail($id) : $profile->availabilityRules()->make();
         $row->fill($data + ['destination_id' => $service->destination_id])->save();
+    }
+
+    private function saveSchedule(Request $request, ProviderProfile $profile): void
+    {
+        $input = $request->validate([
+            'schedule_action' => 'required|in:week,block,unblock',
+            'service_id' => 'required|integer', 'resource_id' => 'nullable|integer',
+        ]);
+        $service = $profile->services()->findOrFail($input['service_id']);
+        $resource = $input['resource_id'] ?? null;
+        if ($resource) {
+            $unit = $profile->resources()->findOrFail($resource);
+            abort_unless($unit->service_id === $service->id || ($unit->resource_type === 'vehicle' && $service->service_type === 'guide'), 422);
+        }
+        $scope = ['service_id' => $service->id, 'resource_id' => $resource, 'destination_id' => $service->destination_id];
+        $rules = $profile->availabilityRules()->where('service_id', $service->id)
+            ->where('is_active', true)->where('is_deleted', false);
+        if ($input['schedule_action'] !== 'week') {
+            $blocks = $rules->where('resource_id', $resource)->where('availability_type', 'specific_date')
+                ->where('is_available', false)->where('start_time', '00:00:00')->where('end_time', '23:59:59');
+            if ($input['schedule_action'] === 'unblock') {
+                $ids = $request->validate(['ids'=>'required|array', 'ids.*'=>'integer'])['ids'];
+                $blocks->whereKey($ids)->update(['is_deleted'=>true, 'is_active'=>false]);
+                return;
+            }
+            $dates = $request->validate(['block_reason'=>'nullable|string|max:255','from'=>'required|date_format:Y-m-d|after_or_equal:today',
+                'until'=>'required|date_format:Y-m-d|after_or_equal:from']);
+            $from = \Carbon\CarbonImmutable::parse($dates['from']);
+            $until = \Carbon\CarbonImmutable::parse($dates['until']);
+            if ($from->diffInDays($until) > 365) {
+                throw ValidationException::withMessages(['until'=>'Select up to 366 days at a time.']);
+            }
+            $existing = $blocks->get()->map(fn ($rule) => $rule->available_date->toDateString());
+            for ($day = $from; $day <= $until; $day = $day->addDay()) {
+                if (!$existing->contains($day->toDateString())) {
+                    $profile->availabilityRules()->create($scope + ['availability_type'=>'specific_date',
+                        'available_date'=>$day->toDateString(), 'start_time'=>'00:00:00', 'end_time'=>'23:59:59',
+                        'block_reason'=>$dates['block_reason'] ?? null, 'is_available'=>false]);
+                }
+            }
+            return;
+        }
+        $days = $request->validate([
+            'days'=>'required|array:0,1,2,3,4,5,6', 'days.*.open'=>'required|boolean',
+            'days.*.start'=>'required|date_format:H:i', 'days.*.end'=>'required|date_format:H:i|after:days.*.start',
+        ])['days'];
+        foreach ($days as $day => $hours) {
+            $rows = (clone $rules)->where('availability_type','recurring')->where('day_of_week',$day)
+                ->when($resource, fn ($q) => $q->where('resource_id',$resource))->get();
+            if ($rows->groupBy('resource_id')->contains(fn ($group) => $group->count() > 1)) {
+                throw ValidationException::withMessages(['days'=>'Days with multiple time slots cannot be changed in the weekly schedule.']);
+            }
+            if (!$rows->contains(fn ($row) => $row->resource_id == $resource)) {
+                $rows->push($profile->availabilityRules()->make($scope + ['availability_type'=>'recurring','day_of_week'=>$day]));
+            }
+            foreach ($rows as $row) {
+                $row->fill(['is_available'=>$hours['open'], 'start_time'=>$hours['open'] ? $hours['start'] : '00:00:00',
+                    'end_time'=>$hours['open'] ? $hours['end'] : '23:59:59'])->save();
+            }
+        }
     }
 
     private function coverage(Request $request, ProviderProfile $profile): void

@@ -1,4 +1,11 @@
 @extends('jordan.live.page', ['title' => $booking->booking_number])
+@if($booking->record_type !== 'order')
+    @section('body', 'inner tourism-theme reservation-page')
+    @section('staticBookingBackground', 'yes')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/booking-details.css') }}?v={{ filemtime(public_path('jordan/booking-details.css')) }}">
+    @endpush
+@endif
 @section('platform')
 @php
     $order = $booking->record_type === 'order';
@@ -18,47 +25,9 @@
             || ($entry->transaction_type === 'refund_adjustment' && $entry->reason)
         : !$providerAccess || in_array($entry->transaction_type, ['provider_earning', 'platform_commission', 'refund_adjustment', 'cancellation_penalty', 'compensation', 'penalty_recovery'], true));
 @endphp
-<div class="booking-order booking-detail stack">
-    <header class="tourism-banner tourism-banner--services booking-order__header">
-        <div>
-            <p class="kicker">Booking</p>
-            <h1>{{ $booking->service_name ?? $booking->booking_number }}</h1>
-            @if($booking->service_name)<p class="booking-order__reference">{{ $booking->booking_number }}</p>@endif
-        </div>
-        <div class="booking-order__totals">
-            <span class="record-summary__status">{{ str($completed ? 'completed' : $booking->status)->headline() }}</span>
-            <strong class="booking-order__money">JOD {{ $booking->total_price }}</strong>
-        </div>
-    </header>
-    <section class="panel booking-detail__summary" aria-labelledby="booking-summary">
-        <div class="booking-detail__section-head">
-            <h2 id="booking-summary">Booking details</h2>
-            @if(!$providerAccess && $booking->parent_id)<a class="btn secondary" href="{{ route('checkout', $booking->parent_id) }}">View invoice</a>@endif
-        </div>
-            <dl class="booking-detail__facts">
-                @if($booking->start_at)
-                    <div><dt>Scheduled for</dt><dd><time datetime="{{ $booking->start_at->toIso8601String() }}">{{ $booking->start_at->format('D, d M Y · H:i') }}</time></dd></div>
-                @endif
-                @if($booking->resource_name)<div><dt>Resource</dt><dd>{{ $booking->resource_name }}</dd></div>@endif
-                <div><dt>Travelers</dt><dd>{{ $booking->participants_count }}</dd></div>
-                @if($providerAccess)<div><dt>Settlement</dt><dd>{{ str($booking->settlement_status)->headline() }}</dd></div>
-                    @if($booking->settlement_due_at)<div><dt>Settlement due</dt><dd>{{ $booking->settlement_due_at->format('d M Y') }}</dd></div>@endif
-                @endif
-            </dl>
-            @if($booking->cancellation_reason)
-                <p class="booking-detail__reason"><strong>Cancellation reason</strong> {{ $booking->cancellation_reason }}</p>
-            @endif
-    </section>
-    @if($entries->isNotEmpty())
-        <section class="panel stack">
-            <h2>Transaction history</h2>
-            @foreach($entries as $entry)
-            <div class="record-summary--nested">
-                @include('jordan.live.record-summary', ['title' => str($entry->transaction_type)->headline(), 'status' => str($entry->status)->headline(), 'facts' => ['Amount' => $entry->amount !== null ? 'JOD '.$entry->amount : null, 'Reason' => $entry->reason, 'Response' => $entry->admin_response]])
-            </div>
-            @endforeach
-        </section>
-    @endif
+<div class="reservation">
+    @include('jordan.live.booking-summary')
+    <div class="reservation-actions">
     @if(!$order && ($touristOwner || $providerAccess) && $booking->status === 'confirmed' && $booking->start_at?->isFuture())
         <section class="panel"><details><summary>{{ $providerAccess ? 'Cancel as provider' : 'Cancel booking' }}</summary>
             <form class="stack" method="POST" action="{{ route('checkout.cancel',$booking) }}">@csrf
@@ -66,7 +35,12 @@
                 <label>Reason<textarea name="reason" required maxlength="1000"></textarea></label><div><button class="btn danger">Confirm cancellation</button></div>
             </form>
         </details></section>
-        @if($touristOwner)<section class="panel"><details><summary>Reschedule</summary>
+        @if($touristOwner && $booking->service?->status === 'active' && !$booking->service->trashed()
+            && $booking->service->provider?->verification_status === 'approved'
+            && $booking->service->provider->user?->status === 'active'
+            && $booking->service->category?->is_active && !$booking->service->category->is_deleted
+            && ($booking->service->booking_type !== 'resource' || $resources->isNotEmpty()))
+        <section class="panel"><details><summary>Reschedule</summary>
             <form class="stack" method="POST" action="{{ route('checkout.reschedule',$booking) }}">@csrf
                 <p>No cancellation penalty. The new availability and any price difference are calculated by the server.</p>
                 <label>New date and time<input type="datetime-local" name="start_at" value="{{ $booking->start_at->format('Y-m-d\TH:i') }}" required></label>
@@ -135,6 +109,7 @@
     @if($touristOwner && $alternatives->isNotEmpty())<section class="panel"><h2>Alternative services</h2>
         @foreach($alternatives as $alternative)<p><a class="text-link" href="{{ route('marketplace', ['detail' => $alternative->id,'replacement' => $booking->id]) }}">{{ $alternative->name }}</a></p>@endforeach
     </section>@endif
+    </div>
 </div>
 @endif
 @endsection

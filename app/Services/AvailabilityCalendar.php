@@ -212,6 +212,8 @@ class AvailabilityCalendar
     private function checkRules(Collection $rules, ?ServiceResource $resource, Service $service, CarbonImmutable $date, CarbonImmutable $end, int $capacity): void
     {
         $specific = $rules->filter(fn ($row) => $row->availability_type === 'specific_date' && $row->available_date?->isSameDay($date));
+        $this->require(!$specific->contains(fn ($row) => !$row->is_available
+            && $row->start_time === '00:00:00' && $row->end_time === '23:59:59'), 'This date is blocked.');
         $matched = $specific->isNotEmpty() ? $specific : $rules->filter(fn ($row) => $row->availability_type === 'recurring' && $row->day_of_week === $date->dayOfWeek);
         if ($resource && $matched->contains(fn ($row) => $row->resource_id === $resource->id)) {
             $matched = $matched->where('resource_id', $resource->id);
