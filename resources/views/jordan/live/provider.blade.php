@@ -18,8 +18,11 @@
     </form>
 @elseif($tab==='profile')
     <section class="panel stack">
-        <p>License {{ $profile->license_number }} · Expires {{ $profile->license_expiry_date->format('d M Y') }}</p>
-        <p><a class="text-link" href="{{ route('provider.license',$profile) }}">Download submitted license</a></p>
+        <dl class="record-summary__facts">
+            <div><dt>License number</dt><dd>{{ $profile->license_number }}</dd></div>
+            <div><dt>Expires</dt><dd>{{ $profile->license_expiry_date->format('d M Y') }}</dd></div>
+        </dl>
+        <p><a class="btn secondary" href="{{ route('provider.license',$profile) }}">Download submitted license</a></p>
         <form class="stack" method="POST" action="{{ route('provider.save','profile') }}">@csrf
             @include('jordan.live.work-fields',['values'=>$profile->getAttributes(),'fields'=>[
                 'business_name'=>['Public name','text',null,true],'description'=>['Description','textarea'],'governorate'=>['Governorate','text',null,true],
@@ -71,7 +74,7 @@
     </details></section>
     @forelse($records as $row)
         <section class="panel"><details>
-            <summary>{{ $row->name ?? $row->service?->name }} · {{ $row->status ? str($row->status)->headline() : ($row->is_available ? 'Open' : 'Blocked') }}</summary>
+            <summary class="record-summary__toggle"><span>{{ $row->name ?? $row->service?->name }}</span><span class="record-summary__status">{{ $row->status ? str($row->status)->headline() : ($row->is_available ? 'Open' : 'Blocked') }}</span></summary>
             <form class="stack" method="POST" action="{{ route('provider.save',[$tab,$row->id]) }}">@csrf
                 @php($values = $row->getAttributes())
                 @if($tab==='availability')@php($values = array_replace($values,['start_time'=>substr($row->start_time,0,5),'end_time'=>substr($row->end_time,0,5)]))@endif
@@ -88,13 +91,12 @@
     @forelse($records as $row)
         <article class="panel">
             @if($tab==='wallet')
-                <strong>{{ str($row->transaction_type)->headline() }}</strong> · JOD {{ $row->amount ?? '—' }} · {{ str($row->status)->headline() }}
-                <p><a class="text-link" href="{{ route('checkout',$row->booking) }}">{{ $row->booking->service_name }}</a></p>
+                @include('jordan.live.record-summary', ['title' => str($row->transaction_type)->headline(), 'status' => str($row->status)->headline(), 'facts' => ['Service' => $row->booking->service_name, 'Amount' => $row->amount !== null ? 'JOD '.$row->amount : null], 'url' => route('checkout', $row->booking), 'action' => 'View booking'])
             @elseif($tab==='reviews')
-                <strong>{{ $row->booking->service_name }}</strong> · ★ {{ $row->rating }}/5<p>{{ $row->comment }}</p>
+                @include('jordan.live.record-summary', ['title' => $row->booking->service_name, 'facts' => ['Rating' => $row->rating.'/5']])
+                <p>{{ $row->comment }}</p>
             @else
-                <a class="text-link" href="{{ route('checkout',$row) }}">{{ $row->service_name }}</a> · {{ $row->start_at?->format('d M Y · H:i') }}
-                · JOD {{ $row->total_price }} · {{ str($row->status)->headline() }}
+                @include('jordan.live.booking-record', ['bookingRecord' => $row])
             @endif
         </article>
     @empty <p class="empty">There are no records to show.</p> @endforelse

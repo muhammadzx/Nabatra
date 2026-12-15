@@ -65,7 +65,7 @@
                             @if($plan['places']->isNotEmpty())<p>{{ $plan['places']->join(' · ') }}</p>@endif
                             <p class="muted">{{ $plan['items']->count() }} {{ Str::plural('item', $plan['items']->count()) }} · {{ $money($plan['items']->sum('estimated_cost')) }} estimated</p>
                         </div>
-                        @if($editable)<a class="btn" href="#add-trip-stop" data-trip-picker-day="{{ $day }}">+ Add to day</a>@endif
+                        @if($editable)<a class="btn" href="#add-trip-stop" data-trip-picker-day="{{ $day }}">+ Add stop</a>@endif
                     </div>
                 @if($trip->planning_type === 'ai' && $editable)
                     @php
@@ -78,16 +78,29 @@
                         ])->filter()->keys();
                     @endphp
                     @if($missing->isNotEmpty())
-                        <p class="muted trip-plan-gap">No matching option was added for: {{ $missing->join(', ') }}. Use Add to day to explore other options.</p>
+                        <p class="muted trip-plan-gap">No matching option was added for: {{ $missing->join(', ') }}. Use Add stop to explore other options.</p>
                     @endif
                 @endif
-                    <ol class="trip-schedule">
-                        @forelse($plan['items'] as $item)
-                            @include('jordan.live.trip-workspace-stop', ['dayItems' => $plan['items']])
-                        @empty
-                            <li class="empty">No stops planned for this day.</li>
-                        @endforelse
-                    </ol>
+                    @if($plan['items']->isEmpty())
+                        <p class="empty">No stops planned for this day.</p>
+                    @else
+                        <div class="trip-region-grid">
+                            @foreach($plan['items']->whereNotNull('destination_id')->groupBy('destination.governorate') as $governorate => $regionItems)
+                                @include('jordan.live.trip-region')
+                            @endforeach
+                        </div>
+                        @php($expenseItems = $plan['items']->whereNull('destination_id'))
+                        @if($expenseItems->isNotEmpty())
+                            <details class="trip-day-expenses">
+                                <summary>Day expenses ({{ $expenseItems->count() }})</summary>
+                                <ol class="trip-schedule">
+                                    @foreach($expenseItems as $item)
+                                        @include('jordan.live.trip-workspace-stop', ['dayItems' => $expenseItems])
+                                    @endforeach
+                                </ol>
+                            </details>
+                        @endif
+                    @endif
                 </section>
             @endforeach
         </div>

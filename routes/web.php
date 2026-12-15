@@ -25,11 +25,13 @@ Route::get('/planner/{trip?}', [TripController::class, 'index'])->whereNumber('t
 Route::post('/planner', [TripController::class, 'store'])->name('planner.store');
 Route::patch('/planner/{trip}', [TripController::class, 'update'])->whereNumber('trip')->name('planner.update');
 Route::post('/planner/{trip}/items/{item?}', [TripController::class, 'item'])->whereNumber(['trip', 'item'])->name('planner.items');
-Route::get('/planner/{trip}/service-options/{service}', [TripController::class, 'serviceOptions'])
-    ->whereNumber(['trip', 'service'])->name('planner.service-options');
+Route::get('/planner/{trip}/service-options/{service}/{editingItem?}', [TripController::class, 'serviceOptions'])
+    ->whereNumber(['trip', 'service', 'editingItem'])->name('planner.service-options');
 Route::delete('/planner/{trip}/items/{item}', [TripController::class, 'remove'])->whereNumber(['trip', 'item'])->name('planner.remove');
+Route::delete('/planner/{trip}/regions/{item}', [TripController::class, 'removeRegion'])->whereNumber(['trip', 'item'])->name('planner.remove-region');
 Route::post('/planner/{trip}/items/{item}/move', [TripController::class, 'move'])->whereNumber(['trip', 'item'])->name('planner.move');
 Route::get('/community/{post?}', [CommunityController::class, 'index'])->whereNumber('post')->name('community');
+Route::get('/community/profile/{author}', [CommunityController::class, 'profile'])->whereNumber('author')->name('community.profile');
 Route::get('/provider/apply/{type?}', [ProviderController::class, 'application'])->name('provider.apply');
 Route::get('/provider/{type}', [ProviderController::class, 'application'])->where('type', 'business|guide|pending|rejected');
 Route::redirect('/checkout', '/marketplace')->name('checkout.index');
@@ -48,6 +50,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/account/favorites/{kind}/{id}', [AccountController::class, 'favorite'])->whereNumber('id')->name('account.favorite');
     Route::post('/community/{parent?}', [CommunityController::class, 'store'])->whereNumber('parent')->middleware('throttle:20,1')->name('community.store');
     Route::post('/community/{post}/reaction', [CommunityController::class, 'react'])->whereNumber('post')->name('community.react');
+    Route::post('/community/{post}/share', [CommunityController::class, 'share'])->whereNumber('post')->middleware('throttle:20,1')->name('community.share');
     Route::get('/checkout/{booking}', [BookingController::class, 'show'])->whereNumber('booking')->name('checkout');
     Route::post('/checkout/{booking}/cancel', [BookingController::class, 'cancel'])->whereNumber('booking')->name('checkout.cancel');
     Route::get('/provider/license/{profile}', [ProviderController::class, 'license'])->whereNumber('profile')->name('provider.license');

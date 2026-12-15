@@ -20,15 +20,14 @@
         <article class="panel stack">
             @switch($tab)
                 @case('users')
-                    <strong>{{ $row->first_name }} {{ $row->last_name }}</strong><p>{{ $row->email }} · {{ str($row->role)->headline() }} · {{ str($row->status)->headline() }}</p>
+                    @include('jordan.live.record-summary', ['title' => $row->first_name.' '.$row->last_name, 'status' => str($row->status)->headline(), 'facts' => ['Email' => $row->email, 'Role' => str($row->role)->headline()]])
                     @if(auth()->id()!==$row->id)
                         <form class="actions" method="POST" action="{{ route('admin.save',['users',$row->id]) }}">@csrf<label>Account status<select name="status">
                             @foreach(['active','suspended','inactive'] as $status)<option value="{{ $status }}" @selected($row->status===$status)>{{ ucfirst($status) }}</option>@endforeach
                         </select></label><button class="btn secondary">Save status</button></form>
                     @endif @break
                 @case('applications') @case('providers')
-                    <strong>{{ $row->business_name }} · {{ str($row->verification_status)->headline() }}</strong>
-                    <p>{{ $row->user->email }} · {{ $row->governorate }} · {{ $row->license_number }}</p>
+                    @include('jordan.live.record-summary', ['title' => $row->business_name, 'status' => str($row->verification_status)->headline(), 'facts' => ['Email' => $row->user->email, 'Governorate' => $row->governorate, 'License' => $row->license_number]])
                     <a class="text-link" href="{{ route('provider.license',$row) }}">Download license</a>
                     @if($row->verification_status==='pending')
                         <details><summary>Review application</summary><form class="stack" method="POST" action="{{ route('admin.save',['applications',$row->id]) }}">@csrf
@@ -37,29 +36,26 @@
                         </form></details>
                     @endif @break
                 @case('categories') @case('destinations')
-                    <details><summary>{{ $row->name }} · {{ $row->is_active?'Active':'Inactive' }}</summary>
+                    <details><summary class="record-summary__toggle"><span>{{ $row->name }}</span><span class="record-summary__status">{{ $row->is_active ? 'Active' : 'Inactive' }}</span></summary>
                         @include('jordan.live.admin-form',['row'=>$row])
                     </details>@break
                 @case('services')
-                    <strong>{{ $row->name }}</strong><p>{{ $row->provider->business_name }} · JOD {{ $row->price }}</p>
+                    @include('jordan.live.record-summary', ['title' => $row->name, 'status' => str($row->status)->headline(), 'facts' => ['Provider' => $row->provider->business_name, 'Price' => 'JOD '.$row->price]])
                     <form class="actions" method="POST" action="{{ route('admin.save',['services',$row->id]) }}">@csrf
                         <label>Listing status<select name="status"><option value="active">Active</option><option value="inactive" @selected($row->status==='inactive')>Inactive</option></select></label>
                         <button class="btn secondary">Save status</button>
                     </form>@break
                 @case('orders') @case('invoices') @case('bookings') @case('settlements')
-                    <a class="text-link" href="{{ route('checkout',['booking'=>$row,'view'=>$tab==='invoices'?'invoice':null]) }}">{{ $tab==='invoices'?$row->invoice_number:($row->service_name??$row->booking_number) }}</a>
-                    <p>JOD {{ $row->total_price }} · {{ str($tab==='settlements'?$row->settlement_status:$row->status)->headline() }} @if($tab==='settlements') · {{ $row->settlement_due_at?->format('d M Y') }}@endif</p>@break
+                    @include('jordan.live.booking-record', ['bookingRecord' => $row, 'recordTitle' => $tab === 'invoices' ? $row->invoice_number : null, 'recordStatus' => str($tab === 'settlements' ? $row->settlement_status : $row->status)->headline(), 'recordDate' => $tab === 'settlements' ? $row->settlement_due_at : null, 'recordDateLabel' => $tab === 'settlements' ? 'Settlement due' : null, 'recordUrl' => route('checkout', ['booking' => $row, 'view' => $tab === 'invoices' ? 'invoice' : null])]) @break
                 @case('posts') @case('comments') @case('reviews')
-                    <strong>{{ $tab==='reviews'?$row->booking->service_name:$row->user->first_name }} · {{ str($row->status)->headline() }}</strong>
+                    @include('jordan.live.record-summary', ['title' => $tab === 'reviews' ? $row->booking->service_name : $row->user->first_name, 'status' => str($row->status)->headline()])
                     <p class="post-text">{{ $tab==='reviews'?$row->comment:$row->content }}</p>
                     <form class="actions" method="POST" action="{{ route('admin.save',[$tab,$row->id]) }}">@csrf
                         <label>Visibility<select name="status"><option value="published">Published</option><option value="hidden" @selected($row->status==='hidden')>Hidden</option></select></label>
                         <button class="btn secondary">Record moderation</button>
                     </form>@break
                 @case('objections')
-                    <strong>{{ $row->booking->service_name }} · {{ str($row->status)->headline() }}</strong>
-                    <p>Tourist · {{ $row->user?->email }} | Provider · {{ $row->provider?->business_name }}</p>
-                    <p>Original · JOD {{ $row->booking->total_price }} · Commission {{ $row->booking->commission_rate }}%</p>
+                    @include('jordan.live.record-summary', ['title' => $row->booking->service_name, 'status' => str($row->status)->headline(), 'facts' => ['Traveler' => $row->user?->email, 'Provider' => $row->provider?->business_name, 'Original total' => 'JOD '.$row->booking->total_price, 'Commission' => $row->booking->commission_rate.'%']])
                     <p>{{ $row->reason }}</p>@if($row->evidence_path)<a class="text-link" href="{{ route('admin.evidence',$row) }}">Download evidence</a>@endif
                     @if($row->status==='submitted')
                         <details><summary>Review objection</summary>
@@ -71,9 +67,7 @@
                         </form></details>
                     @else <p>{{ $row->admin_response }} · JOD {{ $row->amount }}</p>@endif @break
                 @default
-                    <strong>{{ $row->reference }} · {{ str($row->transaction_type)->headline() }}</strong>
-                    <p>JOD {{ $row->amount }} · {{ str($row->status)->headline() }}</p>
-                    <a class="text-link" href="{{ route('checkout',$row->booking) }}">Open booking record</a>
+                    @include('jordan.live.record-summary', ['title' => str($row->transaction_type)->headline(), 'status' => str($row->status)->headline(), 'facts' => ['Reference' => $row->reference, 'Amount' => $row->amount !== null ? 'JOD '.$row->amount : null], 'url' => route('checkout', $row->booking), 'action' => 'Open booking record'])
             @endswitch
         </article>
     @empty<p class="empty">There are no records to show.</p>@endforelse

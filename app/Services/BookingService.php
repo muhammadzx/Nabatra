@@ -44,10 +44,14 @@ class BookingService
                 'trip_id' => $trip?->id, 'record_type' => 'order', 'booking_number' => 'JO-'.Str::ulid(),
                 'invoice_number' => 'INV-'.Str::ulid(), 'idempotency_key' => $key, 'total_price' => 0, 'status' => 'pending',
             ]);
+            $quotedEnds = [];
             foreach ($lines as $line) {
                 $service = $services->get($line['service_id']);
                 $this->require($service !== null && ! empty($line['start_at']), 'An itinerary item is missing a service or date.');
                 $quote = $this->calendar->quote($service, $line);
+                if ($trip) {
+                    $quotedEnds[$line['trip_item_id']] = $quote['end_at'];
+                }
                 $this->require(! $trip || ($quote['start_at']->toDateString() >= $trip->start_date->toDateString()
                     && $quote['end_at']->toDateString() <= $trip->end_date->toDateString()),
                     'Every booking must fit within the trip dates.');
@@ -60,6 +64,12 @@ class BookingService
                     'settlement_due_at' => ($trip ? $trip->end_date->copy()->endOfDay() : $quote['end_at'])->addDays(30),
                     'objection_deadline' => $quote['end_at']->addDays(30),
                 ]);
+            }
+            if ($trip) {
+                $conflicts = app(TripTravelTime::class)->checkoutConflicts($trip, $quotedEnds);
+                if ($conflicts) {
+                    throw ValidationException::withMessages(['schedule' => array_column($conflicts, 'message')]);
+                }
             }
             $this->require($scenario === 'approved', 'The test payment was declined. No bookings were confirmed.');
             $order->update(['total_price' => $order->children()->sum('total_price'), 'status' => 'paid', 'confirmed_at' => now()]);

@@ -18,6 +18,7 @@
             @endfor
         </select>
     </label>
+    <p class="muted" data-picker-location aria-live="polite"></p>
     <div class="trip-picker__tabs trip-picker-categories" aria-label="Item type" data-picker-tabs>
         @foreach([
             ['places', '', '⌖', 'Destination', 'Add a place to visit'],
@@ -38,7 +39,7 @@
     <p data-picker-no-results class="muted" hidden>No matches for this selection.</p>
     <div data-picker-panel="places" class="trip-picker__cards">
         @foreach($places as $place)
-            <article class="listing" data-picker-card data-search="{{ $place->name.' '.$place->governorate }}">
+            <article class="listing" data-picker-card data-destination="{{ $place->id }}" data-governorate="{{ $place->governorate }}" data-search="{{ $place->name.' '.$place->governorate }}">
                 <img src="{{ asset($place->media->first()?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="" loading="lazy">
                 <div class="content">
                     <h3>{{ $place->name }}</h3>
@@ -47,6 +48,8 @@
                         @csrf
                         <input type="hidden" name="day_number" data-picker-day-input value="1">
                         <input type="hidden" name="destination_id" value="{{ $place->id }}">
+                        <input type="hidden" name="governorate" data-picker-governorate-input>
+                        <label>Visit time (optional)<input type="time" name="time"></label>
                         <button class="btn">Add place</button>
                     </form>
                 </div>
@@ -55,7 +58,7 @@
     </div>
     <div data-picker-panel="services" class="trip-picker__cards" hidden>
         @foreach($tripServices as $service)
-            <article class="listing" data-picker-card data-search="{{ $service->name.' '.$service->destination->name.' '.$service->service_type }}" data-destination="{{ $service->destination_id }}" data-service-kind="{{ $service->service_type }}">
+            <article class="listing" data-picker-card data-search="{{ $service->name.' '.$service->destination->name.' '.$service->destination->governorate.' '.$service->service_type }}" data-destination="{{ $service->destination_id }}" data-governorate="{{ $service->destination->governorate }}" data-service-kind="{{ $service->service_type }}">
                 <img src="{{ asset($service->media->first()?->image_path ?? $service->destination->media->first()?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="" loading="lazy">
                 <div class="content">
                     <h3>{{ $service->name }}</h3>
@@ -71,7 +74,7 @@
     <section data-picker-options-panel hidden>
         <button type="button" class="btn secondary" data-picker-options-back>← Services</button>
         <h3 class="trip-availability__title" data-picker-service-title></h3>
-        <section class="trip-availability__days" aria-label="Trip days">
+        <section class="trip-availability__days" aria-label="Trip days" data-picker-service-days>
             <label data-picker-day-search-label>Find a day
                 <input type="search" data-picker-day-search placeholder="Day 2, Friday, or 28 Nov">
             </label>
@@ -93,6 +96,7 @@
             @csrf
             <input type="hidden" name="day_number" data-picker-day-input value="1">
             <input type="hidden" name="service_id">
+            <input type="hidden" name="governorate" data-picker-governorate-input>
             <input type="hidden" name="time">
             <input type="hidden" name="resource_id">
             <input type="hidden" name="add_destination" value="0">
@@ -121,6 +125,7 @@
         </form>
     </section>
     <div data-picker-panel="expense" hidden>
+        <p class="muted">Record a personal cost or note for this day.</p>
         <form method="POST" class="stack trip-picker__selection" action="{{ route('planner.items', $trip) }}" data-trip-form>
             @csrf
             <input type="hidden" name="day_number" data-picker-day-input value="1">
@@ -133,7 +138,7 @@
 </dialog>
 
 @push('scripts')
-    <script type="module" src="{{ asset('jordan/trip-picker.js') }}"></script>
+    <script type="module" src="{{ asset('jordan/trip-picker.js') }}?v={{ filemtime(public_path('jordan/trip-picker.js')) }}"></script>
 @endpush
 
 @php

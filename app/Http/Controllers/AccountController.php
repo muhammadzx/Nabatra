@@ -15,31 +15,67 @@ class AccountController extends Controller
         if ($tab === 'overview' && $user->role !== 'tourist') {
             return redirect()->route($user->role);
         }
+        if (in_array($tab, ['payments', 'invoices', 'refunds'], true)) {
+            return redirect()->route('account', 'transactions');
+        }
+        if ($tab === 'posts') {
+            return redirect()->route('account');
+        }
 
-        $bookings = $user->bookings()->where('record_type', 'booking');
-        $orders = $user->bookings()->where('record_type', 'order');
-        $transactions = $user->transactions()->with('booking');
+        $bookings = $user->bookings()->where('record_type', 'booking')->with(['service.media', 'service.destination.media']);
+        $transactions = $user->transactions();
         $data = match ($tab) {
-            'overview' => ['records' => $bookings->where('status', 'confirmed')->where('end_at', '>', now())->latest()->limit(5)->get(),
-                'counts' => ['Trips' => $user->trips()->count(), 'Favorites' => $user->favorites()->where('is_active', true)->count(), 'Unread notifications' => $user->notifications()->whereNull('read_at')->count()]],
-            'trips' => ['records' => $user->trips()->latest()->paginate(12)],
+            'overview' => $this->overview($user),
+            'trips' => ['records' => $user->trips()->with(['items' => fn ($query) => $query
+                ->whereHas('destination')->with('destination.media')
+                ->orderBy('day_number')->orderBy('sort_order')->orderBy('id')->limit(1),
+            ])->latest()->paginate(12)],
             'bookings' => ['records' => $bookings
                 ->when($request->input('state') === 'cancelled', fn ($rows) => $rows->where('status', 'cancelled'))
                 ->when($request->input('state') === 'upcoming', fn ($rows) => $rows->where('status', 'confirmed')->where('end_at', '>', now()))
                 ->when($request->input('state') === 'previous', fn ($rows) => $rows->where(fn ($query) => $query->where('status', 'completed')
                     ->orWhere(fn ($past) => $past->where('status', 'confirmed')->where('end_at', '<=', now()))))->latest()->paginate(12)->withQueryString()],
-            'favorites' => ['records' => $user->favorites()->where('is_active', true)->where('is_deleted', false)->with(['destination', 'service'])->latest()->paginate(12)],
-            'invoices' => ['records' => $orders->latest()->paginate(12)],
-            'payments' => ['records' => $transactions->where('transaction_type', 'payment')->latest()->paginate(12)],
-            'refunds' => ['records' => $transactions->whereIn('transaction_type', ['refund', 'platform_advance'])->latest()->paginate(12)],
-            'objections' => ['records' => $transactions->where('transaction_type', 'objection')->latest()->paginate(12)],
-            'posts' => ['records' => $user->posts()->whereNull('parent_id')->latest()->paginate(12)],
-            'notifications' => ['records' => $user->notifications()->latest()->paginate(12)],
+            'favorites' => ['records' => $user->favorites()->where('is_active', true)->where('is_deleted', false)
+                ->with(['destination.media', 'service.media', 'service.destination.media', 'provider.media'])->latest()->paginate(12)],
+            'transactions' => ['records' => $transactions->with('booking.parent')
+                ->whereIn('transaction_type', ['payment', 'refund', 'platform_advance'])
+                ->latest()->orderByDesc('id')->paginate(5)],
+            'objections' => ['records' => $transactions->with('booking')
+                ->where('transaction_type', 'objection')->latest()->orderByDesc('id')->paginate(5)],
+            'notifications' => ['records' => $user->notifications()->latest()->orderByDesc('id')->paginate(5)],
             'settings' => [],
             default => abort(404),
         };
 
         return view('jordan.live.account', $data + compact('tab', 'user'));
+    }
+
+    private function overview(User $user): array
+    {
+        $bookings = $user->bookings()->where('record_type', 'booking');
+        $now = now();
+        $upcoming = (clone $bookings)->where('status', 'confirmed')->where('end_at', '>', $now);
+        $favorites = $user->favorites()->where('is_active', true)->where('is_deleted', false);
+        $paid = $user->transactions()->where('transaction_type', 'payment')->where('status', 'succeeded')->sum('amount');
+        $upcomingTrip = $user->trips()->whereDate('end_date', '>=', $now->toDateString())
+            ->whereIn('status', ['draft', 'booked'])->orderBy('start_date')->orderBy('id')->first();
+        $firstDestination = $upcomingTrip?->items()->whereHas('destination')->with('destination.media')
+            ->orderBy('day_number')->orderBy('sort_order')->orderBy('id')->first()?->destination;
+
+        return [
+            'records' => $upcoming->with('service.destination.media')->orderBy('start_at')->orderBy('id')->limit(3)->get(),
+            'counts' => [
+                'Saved trips' => $user->trips()->count(),
+                'Bookings' => $bookings->count(),
+                'Favorites' => (clone $favorites)->count(),
+                'Total paid' => number_format((float) $paid, 3).' JOD',
+            ],
+            'upcomingTrip' => $upcomingTrip,
+            'tripCover' => $firstDestination?->media->first()?->image_path,
+            'savedDestinations' => $favorites->whereHas('destination', fn ($query) => $query->where('is_active', true)->where('is_deleted', false))
+                ->with('destination.media')->latest()->orderByDesc('id')->limit(3)->get(),
+            'recentActivity' => $user->notifications()->latest()->limit(3)->get(),
+        ];
     }
 
     public function favorite(Request $request, string $kind, int $id)

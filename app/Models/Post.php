@@ -27,6 +27,11 @@ class Post extends Model
         return $this->belongsTo(Post::class, 'parent_id');
     }
 
+    public function sharedPost(): BelongsTo
+    {
+        return $this->belongsTo(Post::class, 'shared_post_id');
+    }
+
     public function provider(): BelongsTo
     {
         return $this->belongsTo(ProviderProfile::class, 'provider_id');

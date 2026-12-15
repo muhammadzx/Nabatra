@@ -73,10 +73,11 @@ class AvailabilityCalendar
         ];
     }
 
-    public function tripOptions(Service $service, CarbonImmutable $date, int $people, int $nights, CarbonImmutable $tripEnd, ?callable $firstMatching = null): array
+    public function tripOptions(Service $service, CarbonImmutable $date, int $people, int $nights, CarbonImmutable $tripEnd,
+        ?callable $firstMatching = null, bool $includeUnavailable = false): array
     {
         $resources = match ($service->booking_type) {
-            'resource' => $service->resources->where('status', 'active')->where('capacity', '>=', $people),
+            'resource' => $includeUnavailable ? $service->resources : $service->resources->where('status', 'active')->where('capacity', '>=', $people),
             'full_day' => collect([null])->concat($service->provider->resources->where('status', 'active')
                 ->where('resource_type', 'vehicle')->whereNull('service_id')->where('capacity', '>=', $people)),
             default => collect([null]),
@@ -88,7 +89,7 @@ class AvailabilityCalendar
                 $applies = $rule->availability_type === 'specific_date'
                     ? $rule->available_date?->isSameDay($date)
                     : $rule->day_of_week === $date->dayOfWeek;
-                if (! $applies || ! $rule->is_available) {
+                if (! $applies || (! $rule->is_available && ! $includeUnavailable)) {
                     continue;
                 }
                 $end = $date->setTimeFromTimeString($rule->end_time);
@@ -100,22 +101,38 @@ class AvailabilityCalendar
             }
             ksort($times);
             foreach ($times as $time => $start) {
+                $reason = null;
                 try {
                     $quote = $this->quote($service, [
                         'start_at' => $start, 'participants_count' => $people, 'quantity' => $nights, 'resource_id' => $resource?->id,
                     ]);
                 } catch (ValidationException) {
-                    continue;
+                    if (! $includeUnavailable) {
+                        continue;
+                    }
+                    $reason = 'Unavailable for booking';
+                    $quote = [
+                        'end_at' => $service->pricing_type === 'night' ? $start->addDays($nights)->setTime(10, 0)
+                            : $start->addMinutes($service->duration_minutes ?? 60),
+                        'total_price' => null,
+                    ];
                 }
                 if ($quote['end_at']->toDateString() > $tripEnd->toDateString()) {
-                    continue;
+                    if (! $includeUnavailable) {
+                        continue;
+                    }
+                    $reason ??= 'Ends after your trip';
                 }
                 $option = [
                     'time' => $time, 'end' => $quote['end_at']->format($service->pricing_type === 'night' ? 'd M, H:i' : 'H:i'),
                     'resource_id' => $resource?->id, 'resource_name' => $resource?->name,
                     'capacity' => $resource?->capacity, 'total' => $quote['total_price'],
-                    'start_at' => $quote['start_at']->toIso8601String(), 'end_at' => $quote['end_at']->toIso8601String(),
+                    'start_at' => $start->toIso8601String(), 'end_at' => $quote['end_at']->toIso8601String(),
                 ];
+                if ($includeUnavailable) {
+                    $option['reason'] = $reason;
+                    $option['available'] = $reason === null;
+                }
                 if ($firstMatching) {
                     if ($firstMatching($option)) {
                         return [$option];
@@ -123,7 +140,7 @@ class AvailabilityCalendar
                     continue;
                 }
                 $options[] = $option;
-                if ($service->booking_type === 'full_day') {
+                if ($service->booking_type === 'full_day' && ! $includeUnavailable) {
                     break;
                 }
             }

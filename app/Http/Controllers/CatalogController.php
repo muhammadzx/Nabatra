@@ -32,10 +32,11 @@ class CatalogController extends Controller
                     $guides->where('service_type', 'guide')->whereHas('provider.destinationAssignments',
                         fn ($rows) => $rows->where('destination_id', $place->id)->where('is_active', true)->where('is_deleted', false));
                 });
-            })->limit(12)->get();
+            })->orderBy('services.id')->paginate(8, pageName: 'services_page')->withQueryString()->fragment('nearby-experiences');
 
             $reviews = Review::query()->where('status', 'published')->whereHas('booking.service', fn ($query) => $query->where('destination_id', $place->id))
-                ->with('booking.service')->latest()->limit(12)->get();
+                ->with('booking.service')->latest()->orderByDesc('id')->paginate(8, pageName: 'reviews_page')
+                ->withQueryString()->fragment('traveler-reviews');
 
             return view('jordan.live.destination', compact('place', 'services', 'reviews'));
         }
@@ -96,12 +97,14 @@ class CatalogController extends Controller
         }
 
         $filters = $request->validate([
+            'provider' => 'nullable|integer|min:1',
             'q' => 'nullable|string|max:100', 'location' => 'nullable|string|max:100', 'type' => 'nullable|string|max:100',
             'price' => 'nullable|numeric|min:0', 'people' => 'nullable|integer|between:1,100', 'language' => 'nullable|string|max:80',
                         'date' => 'required_with:end|nullable|date_format:Y-m-d', 'end' => 'nullable|date_format:Y-m-d|after_or_equal:date',
             'rating' => 'nullable|numeric|between:1,5', 'vehicle' => 'nullable|in:yes,no',
         ]);
         $query = Catalog::services()
+            ->when($filters['provider'] ?? null, fn ($query, $provider) => $query->where('provider_id', $provider))
             ->when($tripSelection, fn ($query, $selection) => $query->where('destination_id', $selection['stop']->destination_id)
                 ->with(['resources', 'provider.resources']))
             ->when($filters['q'] ?? null, fn ($query, $q) => $query->where('name', 'like', '%'.$q.'%'))

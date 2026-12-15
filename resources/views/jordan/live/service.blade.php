@@ -4,15 +4,26 @@
 @include('jordan.live.banner', ['heading' => $service->name, 'eyebrow' => str($service->service_type)->headline().' · '.($service->destination?->name ?? 'Jordan'), 'summary' => $service->description, 'scene' => 'services'])
 <div class="split"><div class="stack">
     <img class="detail-image" src="{{ asset($service->media->first()?->image_path ?? $service->destination?->media->first()?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="{{ $service->name }}">
-    <section class="panel"><h2>About the experience</h2><p>{{ $service->provider->business_name }} · Verified provider</p>
+    <section class="panel stack"><h2>About the experience</h2>
+        @include('jordan.live.record-summary', ['title' => $service->provider->business_name, 'status' => 'Verified provider', 'facts' => ['Languages' => $service->provider->languages->pluck('language_code')->join(', ')]])
         <p>{{ $service->provider->description }}</p><p>{{ $service->requirements }}</p>
-        @if($service->provider->languages->isNotEmpty())<p>Languages · {{ $service->provider->languages->pluck('language_code')->join(', ') }}</p>@endif
         @if($service->service_type === 'restaurant' && $service->provider->menu_url)<a class="text-link" href="{{ $service->provider->menu_url }}" rel="noopener noreferrer">View external menu</a>@endif
-        @foreach($resources as $resource)<details><summary>{{ $resource->name }} · {{ $resource->capacity }} travelers</summary><p>{{ $resource->description }}</p><p>JOD {{ $resource->price }}</p></details>@endforeach
+        @foreach($resources as $resource)
+            <details class="record-summary--nested">
+                <summary class="record-summary__toggle"><span>{{ $resource->name }}</span><span class="record-summary__status">Up to {{ $resource->capacity }} travelers</span></summary>
+                <p>{{ $resource->description }}</p><p>JOD {{ $resource->price }}</p>
+            </details>
+        @endforeach
     </section>
     <section class="panel" id="traveler-reviews"><h2>Traveler reviews</h2>
-        @forelse($service->bookings->pluck('review')->filter() as $review)<p>★ {{ $review->rating }}/5 · {{ $review->comment }}</p>
-        @empty<p class="empty">There are no published reviews.</p>@endforelse
+        <div class="destination-reviews__grid">
+            @forelse($service->bookings->pluck('review')->filter() as $review)
+                <article class="destination-review">
+                    <strong class="destination-review__rating"><span aria-hidden="true">★</span> {{ $review->rating }} / 5</strong>
+                    @if($review->comment)<blockquote>{{ $review->comment }}</blockquote>@endif
+                </article>
+            @empty<p class="empty">There are no published reviews.</p>@endforelse
+        </div>
     </section>
 </div><aside class="panel stack">
     <h2>Book this experience</h2><p><strong>JOD {{ $service->price }}</strong> / {{ $service->pricing_type }}</p>

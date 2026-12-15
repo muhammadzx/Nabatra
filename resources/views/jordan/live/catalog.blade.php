@@ -1,9 +1,18 @@
 @extends('jordan.live.page', ['title' => $mode === 'marketplace' ? 'Experiences' : 'Destinations'])
 @if($mode === 'destinations')
     @section('body', 'inner tourism-theme destinations-page')
+@elseif(!isset($tripSelection))
+    @section('body', 'inner tourism-theme services-listing')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/services-listing.css') }}">
+    @endpush
+    @push('scripts')
+        <script type="module" src="{{ asset('jordan/services-listing.js') }}"></script>
+    @endpush
 @endif
 @section('platform')
 @php($market = $mode === 'marketplace')
+@php($servicesListing = $market && !isset($tripSelection))
 @if($market)
     @if($tripSelection)
         @include('jordan.live.banner', ['heading' => $tripSelection['replacement'] ? 'Choose a replacement' : 'Choose a service', 'eyebrow' => $tripSelection['stop']->title.' · Day '.$tripSelection['stop']->day_number, 'scene' => 'services'])
@@ -22,8 +31,9 @@
         <p class="destinations-banner__caption">Petra, Ma’an</p>
     </header>
 @endif
-<form class="panel filter-panel filters-row{{ $market ? ' service-filters' : '' }}" method="GET" action="{{ isset($tripSelection) ? request()->url() : route($mode) }}" @unless($market) id="destination-filters" @endunless>
-    <label>Search<input type="search" name="q" value="{{ request('q') }}" maxlength="100" @unless($market) placeholder="Search destinations…" @endunless></label>
+<form class="panel filter-panel filters-row{{ $market ? ' service-filters' : '' }}" method="GET" action="{{ isset($tripSelection) ? request()->url() : route($mode) }}" @unless($market) id="destination-filters" @endunless @if($servicesListing) id="service-filters" aria-label="Filter services" @endif>
+    @if($market && request()->filled('provider'))<input type="hidden" name="provider" value="{{ request('provider') }}">@endif
+    <label>Search<input type="search" name="q" value="{{ request('q') }}" maxlength="100" @if($servicesListing) placeholder="Search services…" @elseif(!$market) placeholder="Search destinations…" @endif></label>
     <label>Category<select name="{{ $market ? 'type' : 'category' }}"><option value="">All categories</option>
         @foreach($options as $option)@php($value = $market ? $option->name : $option->id)
             <option value="{{ $value }}" @selected((string) request($market ? 'type' : 'category') === (string) $value)>{{ $option->name }}</option>
@@ -49,8 +59,23 @@
     <button class="btn">Apply filters</button>
 </form>
 @if($market)
-    <p class="muted">{{ $records->total() }} results</p>
-    <div class="grid">@forelse($records as $record) @include('jordan.live.card') @empty <p class="empty">No results match your filters.</p> @endforelse</div>
+    @if($servicesListing)
+        <section aria-labelledby="service-results-heading">
+            <h2 class="service-results-heading" id="service-results-heading">{{ $records->total() }} {{ Str::plural('service', $records->total()) }}</h2>
+            @if($records->isEmpty())
+                <p class="empty service-results-empty">{{ request()->except('page') ? 'No services match your filters. Try a different search or date range.' : 'There are no services to display.' }}</p>
+            @else
+                <div class="grid service-results">
+                    @foreach($records as $service)
+                        @include('jordan.live.service-listing-card', ['eagerImage' => $loop->first])
+                    @endforeach
+                </div>
+            @endif
+        </section>
+    @else
+        <p class="muted">{{ $records->total() }} results</p>
+        <div class="grid">@forelse($records as $record) @include('jordan.live.card') @empty <p class="empty">No results match your filters.</p> @endforelse</div>
+    @endif
 @else
     <div class="destination-toolbar">
         <h2>{{ $records->total() }} {{ Str::plural('Destination', $records->total()) }}</h2>

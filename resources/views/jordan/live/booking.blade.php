@@ -1,35 +1,64 @@
 @extends('jordan.live.page', ['title' => $booking->booking_number])
 @section('platform')
-@php($order = $booking->record_type === 'order')
-@php($invoice = $order && request('view') === 'invoice')
-@php($owner = auth()->id() === $booking->user_id)
-@php($touristOwner = $owner && auth()->user()->role === 'tourist')
-@include('jordan.live.banner', [
-    'heading' => $invoice ? $booking->invoice_number : ($booking->service_name ?? $booking->booking_number),
-    'eyebrow' => $invoice ? 'Invoice' : ($order ? 'Booking order' : 'Booking'), 'scene' => 'services',
-    'summary' => str($completed ? 'completed' : $booking->status)->headline().' · JOD '.$booking->total_price
-        .($booking->start_at ? ' · '.$booking->start_at->format('d M Y · H:i') : ''),
-])
-<div class="stack">
-    <section class="panel stack">
-        @if($order)
-            <div class="actions"><a class="btn secondary" href="{{ route('checkout', $booking) }}{{ $invoice ? '' : '?view=invoice' }}">{{ $invoice ? 'View order' : 'View invoice' }}</a>
-            @if($invoice)<button type="button" class="btn secondary" data-print>Print invoice</button>@endif</div>
-            @foreach($booking->children as $child)<p><a class="text-link" href="{{ route('checkout',$child) }}">{{ $child->service_name }}</a> · {{ str($child->status)->headline() }} · JOD {{ $child->total_price }}</p>@endforeach
-        @else
-            <p>{{ $booking->resource_name }} · {{ $booking->participants_count }} travelers</p>
-            @if(!$providerAccess && $booking->parent_id)<a class="text-link" href="{{ route('checkout',$booking->parent_id) }}">View order and invoice</a>@endif
-            @if($providerAccess)<p>Settlement · {{ str($booking->settlement_status)->headline() }} · {{ $booking->settlement_due_at?->format('d M Y') }}</p>@endif
-            @if($booking->cancellation_reason)<p>Cancellation reason · {{ $booking->cancellation_reason }}</p>@endif
-        @endif
-        <h2>Transaction history</h2>
-        @foreach($booking->transactions as $entry)
-          @if(($owner || $order) ? in_array($entry->transaction_type,['payment','refund','platform_advance','objection']) || ($entry->transaction_type === 'refund_adjustment' && $entry->reason) : (!$providerAccess || in_array($entry->transaction_type,['provider_earning','platform_commission','refund_adjustment','cancellation_penalty','compensation','penalty_recovery'])))
-            <div><strong>{{ str($entry->transaction_type)->headline() }}</strong> · {{ str($entry->status)->headline() }} @if($entry->amount !== null) · JOD {{ $entry->amount }} @endif
-                @if($entry->reason)<br>{{ $entry->reason }}@endif @if($entry->admin_response)<br>{{ $entry->admin_response }}@endif</div>
-          @endif
-        @endforeach
+@php
+    $order = $booking->record_type === 'order';
+    $owner = auth()->id() === $booking->user_id;
+    $touristOwner = $owner && auth()->user()->role === 'tourist';
+    $canViewReview = $touristOwner && $booking->review?->status === 'published';
+    $canWriteReview = $touristOwner && $completed && !$booking->review;
+    $canObject = $touristOwner && $completed && $booking->objection_deadline?->isFuture()
+        && !$booking->transactions->contains('transaction_type', 'objection');
+@endphp
+@if($order)
+    @include('jordan.live.booking-order')
+@else
+@php
+    $entries = $booking->transactions->filter(fn ($entry) => $owner
+        ? in_array($entry->transaction_type, ['payment', 'refund', 'platform_advance', 'objection'], true)
+            || ($entry->transaction_type === 'refund_adjustment' && $entry->reason)
+        : !$providerAccess || in_array($entry->transaction_type, ['provider_earning', 'platform_commission', 'refund_adjustment', 'cancellation_penalty', 'compensation', 'penalty_recovery'], true));
+@endphp
+<div class="booking-order booking-detail stack">
+    <header class="tourism-banner tourism-banner--services booking-order__header">
+        <div>
+            <p class="kicker">Booking</p>
+            <h1>{{ $booking->service_name ?? $booking->booking_number }}</h1>
+            @if($booking->service_name)<p class="booking-order__reference">{{ $booking->booking_number }}</p>@endif
+        </div>
+        <div class="booking-order__totals">
+            <span class="record-summary__status">{{ str($completed ? 'completed' : $booking->status)->headline() }}</span>
+            <strong class="booking-order__money">JOD {{ $booking->total_price }}</strong>
+        </div>
+    </header>
+    <section class="panel booking-detail__summary" aria-labelledby="booking-summary">
+        <div class="booking-detail__section-head">
+            <h2 id="booking-summary">Booking details</h2>
+            @if(!$providerAccess && $booking->parent_id)<a class="btn secondary" href="{{ route('checkout', $booking->parent_id) }}">View invoice</a>@endif
+        </div>
+            <dl class="booking-detail__facts">
+                @if($booking->start_at)
+                    <div><dt>Scheduled for</dt><dd><time datetime="{{ $booking->start_at->toIso8601String() }}">{{ $booking->start_at->format('D, d M Y · H:i') }}</time></dd></div>
+                @endif
+                @if($booking->resource_name)<div><dt>Resource</dt><dd>{{ $booking->resource_name }}</dd></div>@endif
+                <div><dt>Travelers</dt><dd>{{ $booking->participants_count }}</dd></div>
+                @if($providerAccess)<div><dt>Settlement</dt><dd>{{ str($booking->settlement_status)->headline() }}</dd></div>
+                    @if($booking->settlement_due_at)<div><dt>Settlement due</dt><dd>{{ $booking->settlement_due_at->format('d M Y') }}</dd></div>@endif
+                @endif
+            </dl>
+            @if($booking->cancellation_reason)
+                <p class="booking-detail__reason"><strong>Cancellation reason</strong> {{ $booking->cancellation_reason }}</p>
+            @endif
     </section>
+    @if($entries->isNotEmpty())
+        <section class="panel stack">
+            <h2>Transaction history</h2>
+            @foreach($entries as $entry)
+            <div class="record-summary--nested">
+                @include('jordan.live.record-summary', ['title' => str($entry->transaction_type)->headline(), 'status' => str($entry->status)->headline(), 'facts' => ['Amount' => $entry->amount !== null ? 'JOD '.$entry->amount : null, 'Reason' => $entry->reason, 'Response' => $entry->admin_response]])
+            </div>
+            @endforeach
+        </section>
+    @endif
     @if(!$order && ($touristOwner || $providerAccess) && $booking->status === 'confirmed' && $booking->start_at?->isFuture())
         <section class="panel"><details><summary>{{ $providerAccess ? 'Cancel as provider' : 'Cancel booking' }}</summary>
             <form class="stack" method="POST" action="{{ route('checkout.cancel',$booking) }}">@csrf
@@ -50,24 +79,62 @@
             </form>
         </details></section>@endif
     @endif
-    @if($touristOwner && $completed && !$order)
-        @unless($booking->review)<section class="panel"><details><summary>Write a review</summary>
-            <form method="POST" class="stack" action="{{ route('checkout.review',$booking) }}">@csrf
-                <label>Rating<select name="rating">@foreach([5,4,3,2,1] as $rating)<option>{{ $rating }}</option>@endforeach</select></label>
-                <label>Review<textarea name="comment" required maxlength="1500"></textarea></label><div><button class="btn">Publish review</button></div>
-            </form>
-        </details></section>@endunless
-        @if($booking->objection_deadline?->isFuture() && !$booking->transactions->contains('transaction_type','objection'))
-            <section class="panel"><details><summary>Submit financial objection</summary>
-                <form method="POST" class="stack" action="{{ route('checkout.object',$booking) }}" enctype="multipart/form-data">@csrf
-                    <label>Reason<textarea name="reason" required maxlength="1500"></textarea></label>
-                    <label>Supporting evidence<input name="evidence" type="file" accept=".pdf,.jpg,.jpeg,.png"></label><div><button class="btn">Submit objection</button></div>
+    @if($canViewReview || $canWriteReview || $canObject)
+        <div class="panel actions booking-detail__actions">
+        @if($canViewReview)
+        <button class="btn" type="button" popovertarget="booking-published-review">View review</button>
+        <section class="panel booking-detail__popover booking-detail__review" id="booking-published-review" popover aria-labelledby="booking-published-review-title">
+            <div class="booking-detail__section-head">
+                <h2 id="booking-published-review-title">Your review</h2>
+                <button class="btn secondary" type="button" popovertarget="booking-published-review" popovertargetaction="hide" aria-label="Close review">×</button>
+            </div>
+            <p class="booking-detail__review-rating" aria-label="{{ $booking->review->rating }} out of 5 stars">
+                <span aria-hidden="true">★ {{ $booking->review->rating }} / 5</span>
+            </p>
+            <p>{{ $booking->review->comment }}</p>
+        </section>
+        @elseif($canWriteReview)
+            <button class="btn" type="button" popovertarget="booking-review">Write a review</button>
+            <section class="panel booking-detail__popover" id="booking-review" popover aria-labelledby="booking-review-title">
+                <div class="booking-detail__section-head"><h2 id="booking-review-title">Write a review</h2><button class="btn secondary" type="button" popovertarget="booking-review" popovertargetaction="hide" aria-label="Close review form">×</button></div>
+                <form method="POST" class="booking-detail__form" action="{{ route('checkout.review', $booking) }}">
+                    @csrf
+                    <fieldset class="booking-detail__ratings">
+                        <legend>Rating</legend>
+                        <div class="booking-detail__rating-options">
+                            @foreach(range(1, 5) as $rating)
+                                <label>
+                                    <input class="sr-only" type="radio" name="rating" value="{{ $rating }}" @checked((int) old('rating', 5) === $rating) required>
+                                    <span>{{ $rating }} <span aria-hidden="true">★</span></span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                    <label>Review<textarea name="comment" required maxlength="1500" rows="4">{{ old('comment') }}</textarea></label>
+                    <div class="booking-detail__form-actions"><button class="btn">Publish review</button></div>
                 </form>
-            </details></section>
+            </section>
         @endif
+        @if($canObject)
+            <button class="btn secondary" type="button" popovertarget="booking-objection">Submit financial objection</button>
+            <section class="panel booking-detail__popover" id="booking-objection" popover aria-labelledby="booking-objection-title">
+                <div class="booking-detail__section-head"><h2 id="booking-objection-title">Submit financial objection</h2><button class="btn secondary" type="button" popovertarget="booking-objection" popovertargetaction="hide" aria-label="Close objection form">×</button></div>
+                <form method="POST" class="booking-detail__form" action="{{ route('checkout.object', $booking) }}" enctype="multipart/form-data">
+                    @csrf
+                    <label>Reason<textarea name="reason" required maxlength="1500" rows="4">{{ old('reason') }}</textarea></label>
+                    <label>Supporting evidence (optional)
+                        <input name="evidence" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="booking-evidence-formats">
+                        <small class="muted" id="booking-evidence-formats">PDF, JPG or PNG, up to 5 MB.</small>
+                    </label>
+                    <div class="booking-detail__form-actions"><button class="btn">Submit objection</button></div>
+                </form>
+            </section>
+        @endif
+        </div>
     @endif
     @if($touristOwner && $alternatives->isNotEmpty())<section class="panel"><h2>Alternative services</h2>
         @foreach($alternatives as $alternative)<p><a class="text-link" href="{{ route('marketplace', ['detail' => $alternative->id,'replacement' => $booking->id]) }}">{{ $alternative->name }}</a></p>@endforeach
     </section>@endif
 </div>
+@endif
 @endsection

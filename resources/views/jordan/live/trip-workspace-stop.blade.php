@@ -4,7 +4,6 @@
     $booking = $item->bookings->first();
     $image = $service?->media->first()?->image_path ?? $place?->media->first()?->image_path;
     $type = $item->item_type;
-    $serviceStop = $service ? $dayItems->where('item_type', 'destination')->firstWhere('destination_id', $item->destination_id) : null;
     $sameTime = $dayItems->filter(fn ($other) => $other->start_at?->toDateTimeString() === $item->start_at?->toDateTimeString())->values();
     $position = $sameTime->search(fn ($other) => $other->is($item));
     $canReorder = $editable && $sameTime->count() > 1;
@@ -12,8 +11,6 @@
         'destination' => '⌖', 'hotel', 'camp', 'guesthouse' => '▤', 'guide' => '◇',
         'restaurant' => '♨', 'activity' => '✦', default => '≋',
     };
-    $pickerUrl = $serviceStop ? route('marketplace.trip', [$trip, $serviceStop, $item]) : '#add-trip-stop';
-    $detailUrl = $service ? route('marketplace', $service) : ($place ? route('destinations', $place) : null);
 @endphp
 <li class="trip-schedule-item" data-schedule-item="{{ $item->id }}" data-schedule-time="{{ $item->start_at?->toDateTimeString() ?? 'flexible' }}">
     <div class="trip-schedule-time">
@@ -32,14 +29,19 @@
             @endif
             <div class="trip-schedule-card__copy">
                 <p class="kicker">@if($type !== 'expense' && $image)<span aria-hidden="true">{{ $icon }}</span> @endif{{ $service ? str($service->service_type)->headline() : ($type === 'expense' ? 'Estimated expense' : 'Destination') }}</p>
-                <h3>@if($detailUrl)<a href="{{ $detailUrl }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3>
+                <h3>{{ $item->title }}</h3>
                 @if($service)<p class="muted">{{ collect([$place?->name, $service->provider?->business_name])->filter()->join(' · ') }}</p>@endif
                 @if($service?->service_type === 'restaurant' && $trip->food_preferences)<p class="muted">Confirm your dietary preferences with the provider.</p>@endif
                 @if($item->notes)<p class="muted">{{ $item->notes }}</p>@endif
-                @if($booking)<p class="trip-schedule-status">{{ str($booking->status)->headline() }}</p>@endif
+                @if($item->start_at && $item->end_at && $item->end_at->gt($item->start_at))
+                    <p>Ends {{ $item->end_at->format($item->end_at->isSameDay($item->start_at) ? 'H:i' : 'd M, H:i') }}</p>
+                @endif
+                @if($place && ! $service && $place->description)<p>{{ $place->description }}</p>@endif
+                @if($booking)<p class="trip-schedule-status">Booking · {{ str($booking->status)->headline() }}</p>
+                @elseif($service)<p class="muted">Planned · awaiting booking</p>@endif
                 @if(isset($availabilityIssues[$item->id]))<p class="trip-schedule-issue">{{ $availabilityIssues[$item->id] }}</p>@endif
-                @if($detailUrl)
-                    <p><a class="text-link" href="{{ $detailUrl }}#traveler-reviews">@if($service && $service->published_reviews_count)★ {{ number_format((float) $service->published_reviews_avg_rating, 1) }} · {{ $service->published_reviews_count }} {{ Str::plural('review', $service->published_reviews_count) }}@else Traveler reviews @endif</a></p>
+                @if($service && $service->published_reviews_count)
+                    <p>★ {{ number_format((float) $service->published_reviews_avg_rating, 1) }} · {{ $service->published_reviews_count }} {{ Str::plural('review', $service->published_reviews_count) }}</p>
                 @endif
             </div>
             <div class="trip-schedule-price">
@@ -47,34 +49,30 @@
                 <small>{{ match($type) { 'destination' => 'Entrance estimate', 'expense' => 'Not charged', default => $booking ? 'Booked service' : 'Bookable' } }}</small>
             </div>
         </div>
-        @if($editable)
+        @if($editable && ! $booking)
             <div class="trip-schedule-actions">
-                @if($type === 'destination' && $place)
-                    <a class="text-link" href="{{ route('marketplace.trip', [$trip, $item]) }}" data-trip-picker-day="{{ $day }}" data-picker-destination="{{ $place->id }}">Browse services here →</a>
-                @elseif($service && $place)
-                    <a class="text-link" href="{{ $pickerUrl }}" data-trip-picker-day="{{ $day }}" data-picker-destination="{{ $place->id }}" data-picker-action="{{ route('planner.items', [$trip, $item]) }}" data-picker-notes="{{ $item->notes }}">Change service, time or day →</a>
+                @if($service && $place)
+                    <button type="button" class="btn secondary" data-trip-picker-day="{{ $day }}" data-picker-destination="{{ $place->id }}" data-picker-place-name="{{ $place->name }}" data-picker-action="{{ route('planner.items', [$trip, $item]) }}" data-picker-editing-item="{{ $item->id }}" data-picker-current-service="{{ $service->id }}" data-picker-notes="{{ $item->notes }}">Edit service</button>
                 @endif
                 @if($canReorder)
                     <button type="button" class="trip-drag-handle" draggable="true" data-trip-drag="{{ route('planner.move', [$trip, $item]) }}" aria-label="Drag to reorder items at the same time" title="Drag to reorder items at the same time">⠿</button>
-                @endif
-            </div>
-            <details class="trip-item-menu">
-                <summary>{{ $type === 'expense' ? 'Edit expense' : 'Item actions' }}</summary>
-                @if($canReorder)
                     <form method="POST" action="{{ route('planner.move', [$trip, $item]) }}" data-trip-form>
                         @csrf
                         <button class="btn secondary" name="direction" value="up" @disabled($position === 0)>Move up</button>
                         <button class="btn secondary" name="direction" value="down" @disabled($position === $sameTime->count() - 1)>Move down</button>
                     </form>
                 @endif
-                @if($type !== 'service')
-                    @include('jordan.live.item-form', ['item' => $item])
-                @endif
                 <form class="trip-stop__remove" method="POST" action="{{ route('planner.remove', [$trip, $item]) }}" data-trip-form data-trip-confirm="Remove {{ $item->title }} from this trip?">
                     @csrf @method('DELETE')
-                    <button class="btn danger" type="submit">Remove item</button>
+                    <button class="btn secondary" type="submit" aria-label="Remove item"><span class="trip-region-card__remove-icon" aria-hidden="true"></span></button>
                 </form>
-            </details>
+            </div>
+            @if($type !== 'service')
+                <details class="trip-item-menu">
+                    <summary>{{ $type === 'expense' ? 'Edit expense' : 'Edit destination' }}</summary>
+                    @include('jordan.live.item-form', ['item' => $item])
+                </details>
+            @endif
         @endif
     </article>
 </li>

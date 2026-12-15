@@ -1,23 +1,35 @@
-<article class="{{ $depth ? 'comment' : 'panel' }}">
-    <div class="post-meta"><strong>{{ $post->provider?->business_name ?? $post->user->first_name.' '.$post->user->last_name }}</strong>
-        @if($post->provider?->verification_status==='approved')<span class="badge">Verified provider</span>@endif
-        @if(!$depth)<span class="badge">{{ str($post->post_type)->headline() }}</span>@endif
-    </div>
-    <p class="post-text">{{ $post->content }}</p>
-    @if(!$depth && $post->destination)<a class="text-link" href="{{ route('destinations',$post->destination_id) }}">{{ $post->destination->name }}</a>@endif
-    @if(!$depth && $post->media->isNotEmpty())<div class="gallery">@foreach($post->media as $image)<img src="{{ asset($image->image_path) }}" alt="Image from {{ $post->user->first_name }}" loading="lazy">@endforeach</div>@endif
-    @auth
-        <div class="actions">
-            <form method="POST" action="{{ route('community.react',$post) }}">@csrf
-                <button class="btn secondary">Helpful · {{ $depth ? $post->reactions()->where('is_active',true)->where('is_deleted',false)->count() : $post->helpful }}</button>
-            </form>
+<article class="panel community-post">
+    @php
+        $authorName = $post->provider?->business_name ?? trim($post->user->first_name.' '.$post->user->last_name);
+        $commentCount = $post->replies->count() + $post->replies->sum(fn ($reply) => $reply->replies->count());
+    @endphp
+    @include('jordan.live.community-post-content', ['preview' => true])
+    @include('jordan.live.community-post-actions', ['insideThread' => false])
+    <section class="panel booking-detail__popover community-comments" popover id="comments-{{ $post->id }}" aria-labelledby="comments-title-{{ $post->id }}">
+        <div class="community-comments__header">
+            <h2 id="comments-title-{{ $post->id }}">Post by <bdi>{{ $authorName }}</bdi></h2>
+            <button class="btn secondary" type="button" popovertarget="comments-{{ $post->id }}" popovertargetaction="hide" aria-label="Close post">×</button>
         </div>
-        @if($depth < 2)
-            <details><summary>{{ $depth ? 'Reply' : 'Comment' }}</summary><form class="stack" action="{{ route('community.store',$post) }}" method="POST">@csrf
-                <input type="hidden" name="parent_id" value="{{ $post->id }}"><label>Message<textarea name="content" required maxlength="1500"></textarea></label>
-                <div><button class="btn">Publish</button></div>
-            </form></details>
-        @endif
-    @endauth
-    @if($depth < 2)@foreach($post->replies as $reply) @include('jordan.live.post',['post'=>$reply,'depth'=>$depth+1]) @endforeach @endif
+        <div class="community-comments__scroll">
+            <div class="community-comments__original">
+                @include('jordan.live.community-post-content', ['preview' => false])
+                @include('jordan.live.community-post-actions', ['insideThread' => true])
+            </div>
+            <div class="community-comments__list" id="replies-{{ $post->id }}" aria-live="polite" tabindex="-1">
+                @forelse($post->replies as $reply)
+                    @include('jordan.live.community-comment', ['comment' => $reply, 'canReply' => true])
+                @empty
+                    <p class="muted" data-empty-comments>No comments yet.</p>
+                @endforelse
+            </div>
+        </div>
+        <div class="community-comments__footer">
+            @auth
+                <span class="community-post__avatar" aria-hidden="true">{{ mb_substr(auth()->user()->first_name, 0, 1) }}</span>
+                @include('jordan.live.community-comment-form', ['parent' => $post])
+            @else
+                <a class="btn secondary" href="{{ route('login') }}">Sign in to comment</a>
+            @endauth
+        </div>
+    </section>
 </article>

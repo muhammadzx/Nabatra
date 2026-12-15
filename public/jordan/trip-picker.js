@@ -8,6 +8,7 @@ const dateButtons = [...picker.querySelectorAll('[data-picker-date]')];
 const tabs = [...picker.querySelectorAll('[data-picker-tab]')];
 const panels = [...picker.querySelectorAll('[data-picker-panel]')];
 const search = find('[data-picker-search]');
+const locationNote = find('[data-picker-location]');
 const optionsPanel = find('[data-picker-options-panel]');
 const serviceForm = optionsPanel.querySelector('form');
 const fields = serviceForm.elements;
@@ -26,7 +27,10 @@ const currency = new Intl.NumberFormat('en-JO', {maximumFractionDigits: 3});
 let activeTab = 'places';
 let activeKind = '';
 let destination = '';
+let placeName = '';
+let governorate = '';
 let replacementAction = '';
+let editingItem = '';
 let replacementNotes = '';
 let currentService;
 let request;
@@ -38,15 +42,27 @@ let visibleLimit = optionsPerPage;
 function filterCards() {
     const panel = panels.find(entry => entry.dataset.pickerPanel === activeTab);
     const query = search.value.trim().toLowerCase();
-    const matchingStops = tripStops()[day.value] || [];
+    const existingStops = (tripStops()[day.value] || []).map(Number);
+    locationNote.textContent = destination
+        ? 'Showing services in ' + placeName + '.'
+        : governorate ? 'Showing places and services in ' + governorate + '.'
+        : 'Choose a destination or add a service. A service at a new destination adds a stop there.';
+    locationNote.hidden = activeTab === 'expense';
     const cards = [...panel.querySelectorAll('[data-picker-card]')];
     cards.forEach(card => {
-        const matchesDestination = activeTab !== 'services' || !destination || card.dataset.destination === destination;
+        const matchesDestination = !destination || card.dataset.destination === destination;
+        const matchesGovernorate = !governorate || card.dataset.governorate === governorate;
+        const isNewStop = activeTab !== 'places' || !existingStops.includes(Number(card.dataset.destination));
         const matchesKind = !activeKind || activeKind.split(',').includes(card.dataset.serviceKind);
-        card.hidden = !matchesDestination || !matchesKind || !card.dataset.search.toLowerCase().includes(query);
-        card.style.order = activeTab === 'services' && matchingStops.includes(Number(card.dataset.destination)) ? '-1' : '0';
+        card.hidden = !matchesDestination || !matchesGovernorate || !isNewStop || !matchesKind || !card.dataset.search.toLowerCase().includes(query);
     });
-    find('[data-picker-no-results]').hidden = activeTab === 'expense' || cards.some(card => !card.hidden);
+    const emptyState = find('[data-picker-no-results]');
+    emptyState.hidden = activeTab === 'expense' || cards.some(card => !card.hidden);
+    if (!emptyState.hidden) {
+        const label = tabs.find(button => button.getAttribute('aria-pressed') === 'true')?.querySelector('strong')?.textContent;
+        emptyState.textContent = query ? 'No results match your search.' : 'No options for ' + (label || 'this category')
+            + (governorate ? ' in ' + governorate : destination ? ' in ' + placeName : '') + '.';
+    }
 }
 
 function switchTab(tab, kind = '') {
@@ -55,7 +71,7 @@ function switchTab(tab, kind = '') {
     activeTab = tab;
     activeKind = kind;
     optionsPanel.hidden = true;
-    find('[data-picker-day-label]').hidden = false;
+    find('[data-picker-day-label]').hidden = Boolean(governorate);
     find('[data-picker-tabs]').hidden = false;
     tabs.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pickerTab === tab && button.dataset.pickerKind === kind)));
     panels.forEach(panel => { panel.hidden = panel.dataset.pickerPanel !== tab; });
@@ -65,7 +81,7 @@ function switchTab(tab, kind = '') {
 }
 
 function updateConsent() {
-    const hasPlace = (tripStops()[day.value] || []).includes(Number(currentService.destination));
+    const hasPlace = (tripStops()[day.value] || []).map(Number).includes(Number(currentService.destination));
     fields.add_destination.value = hasPlace ? '0' : '1';
     placeNote.hidden = hasPlace;
     const fee = Number(currentService.placeFee);
@@ -102,6 +118,7 @@ function matchesTime(time) {
 }
 
 function selectOption(option) {
+    if (option && !option.available) return;
     selectedOption = option;
     fields.time.value = option?.time ?? '';
     fields.resource_id.value = option?.resource_id ?? '';
@@ -112,17 +129,18 @@ function selectOption(option) {
 function renderOptions() {
     if (!availableOptions) return;
     const matching = availableOptions.filter(option => matchesTime(option.time));
+    const availableCount = matching.filter(option => option.available).length;
     const visible = matching.slice(0, visibleLimit);
     options.replaceChildren();
     showMore.hidden = matching.length <= visibleLimit;
     if (selectedOption && !visible.includes(selectedOption)) selectOption(null);
 
-    if (!availableOptions.length) {
-        status.textContent = 'No available options for this day. Try another day or service.';
-    } else if (!matching.length) {
-        status.textContent = 'No available times match your filters.';
+    if (!matching.length || !availableCount) {
+        status.textContent = !matching.length && availableOptions.length
+            ? 'No available times match your filters.'
+            : 'No bookable times for this day. Try another day or service.';
     } else {
-        status.textContent = matching.length + (matching.length === 1 ? ' available option' : ' available options')
+        status.textContent = availableCount + (availableCount === 1 ? ' available option' : ' available options')
             + ' · ' + day.selectedOptions[0].textContent.trim();
     }
 
@@ -130,14 +148,18 @@ function renderOptions() {
         const button = document.createElement('button');
         button.className = 'trip-availability__slot';
         button.type = 'button';
+        button.disabled = !option.available;
         button.setAttribute('aria-pressed', String(selectedOption === option));
 
         const time = document.createElement('strong');
         time.textContent = option.time + '–' + option.end;
-        const cost = document.createElement('span');
-        cost.className = 'trip-availability__slot-price';
-        cost.textContent = 'JOD ' + currency.format(option.total);
-        button.append(time, cost);
+        button.append(time);
+        if (option.available) {
+            const cost = document.createElement('span');
+            cost.className = 'trip-availability__slot-price';
+            cost.textContent = 'JOD ' + currency.format(option.total);
+            button.append(cost);
+        }
         if (option.resource_name) {
             const resource = document.createElement('span');
             resource.className = 'trip-availability__slot-resource';
@@ -145,6 +167,7 @@ function renderOptions() {
             button.append(resource);
         }
         button.addEventListener('click', () => {
+            if (!option.available) return;
             options.querySelectorAll('button').forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
             selectOption(option);
         });
@@ -158,6 +181,8 @@ async function loadOptions() {
     const signal = request.signal;
     const url = new URL(currentService.optionsUrl, location.href);
     url.searchParams.set('day_number', day.value);
+    url.searchParams.set('include_unavailable', '1');
+    if (editingItem) url.pathname = url.pathname.replace(/\/$/, '') + '/' + editingItem;
     if (!nights.hidden) url.searchParams.set('quantity', fields.quantity.value || '1');
     options.replaceChildren();
     availableOptions = null;
@@ -171,7 +196,8 @@ async function loadOptions() {
         if (!response.ok) throw new Error('Availability check failed');
         const result = await response.json();
         if (signal.aborted) return;
-        availableOptions = result.options.sort((left, right) => left.time.localeCompare(right.time) || left.total - right.total);
+        availableOptions = result.options.sort((left, right) =>
+            Number(right.available) - Number(left.available) || left.time.localeCompare(right.time) || left.total - right.total);
         renderOptions();
     } catch (error) {
         if (!signal.aborted) status.textContent = 'Availability could not be loaded. Go back and try again.';
@@ -181,6 +207,7 @@ async function loadOptions() {
 function updateDay() {
     picker.querySelectorAll('[data-picker-day-input]').forEach(input => { input.value = day.value; });
     if (currentService) {
+        locationNote.textContent = 'Day ' + day.value + ' · ' + currentService.placeName;
         filterDays();
         updateConsent();
         loadOptions();
@@ -197,18 +224,22 @@ document.addEventListener('click', event => {
     day.value = link.dataset.tripPickerDay;
     find('[data-trip-picker-feedback]').hidden = true;
     destination = link.dataset.pickerDestination || '';
+    placeName = link.dataset.pickerPlaceName || '';
+    governorate = link.dataset.pickerGovernorate || '';
+    picker.querySelectorAll('[data-picker-governorate-input]').forEach(input => { input.value = governorate; });
     replacementAction = link.dataset.pickerAction || '';
+    editingItem = link.dataset.pickerEditingItem
+        || replacementAction.match(/\/items\/(\d+)\/?$/)?.[1] || '';
     replacementNotes = link.dataset.pickerNotes || '';
     tabs.forEach(button => { button.disabled = Boolean(replacementAction) && button.dataset.pickerTab !== 'services'; });
-    find('#trip-picker-title').textContent = replacementAction ? 'Change service' : 'Add to trip';
-    switchTab(destination ? 'services' : 'places');
+    find('#trip-picker-title').textContent = replacementAction ? 'Change service' : governorate ? 'Add in ' + governorate : 'Add stop';
+    switchTab(destination ? 'services' : link.dataset.pickerStartTab || 'places');
     updateDay();
     picker.showModal();
 });
 
 tabs.forEach(button => button.addEventListener('click', () => {
     if (button.dataset.pickerTab !== activeTab || button.dataset.pickerKind !== activeKind) {
-        if (!replacementAction) destination = '';
         switchTab(button.dataset.pickerTab, button.dataset.pickerKind);
     }
 }));
@@ -216,6 +247,7 @@ picker.querySelectorAll('[data-picker-service]').forEach(button => button.addEve
     currentService = {...button.dataset, destination: button.closest('[data-picker-card]').dataset.destination};
     serviceForm.action = replacementAction || picker.dataset.action;
     fields.service_id.value = button.dataset.pickerService;
+    find('[data-picker-service-days]').hidden = Boolean(governorate);
     saveError.hidden = true;
     fields.notes.value = replacementNotes;
     fields.quantity.value = '1';
@@ -231,9 +263,7 @@ picker.querySelectorAll('[data-picker-service]').forEach(button => button.addEve
     find('[data-picker-tabs]').hidden = true;
     find('[data-picker-no-results]').hidden = true;
     optionsPanel.hidden = false;
-    filterDays();
-    updateConsent();
-    loadOptions();
+    updateDay();
     find('[data-picker-options-back]').focus();
 }));
 
@@ -259,7 +289,7 @@ search.addEventListener('input', filterCards);
 fields.quantity.addEventListener('change', loadOptions);
 serviceForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (submit.disabled) return;
+    if (submit.disabled || !selectedOption?.available) return;
     submit.disabled = true;
     saveError.hidden = true;
     try {
@@ -286,3 +316,15 @@ find('[data-picker-options-back]').addEventListener('click', () => {
 });
 find('[data-picker-close]').addEventListener('click', () => picker.close());
 picker.addEventListener('close', () => request?.abort());
+
+const editUrl = new URL(location.href);
+const requestedItem = editUrl.searchParams.get('edit_item');
+if (requestedItem && /^\d+$/.test(requestedItem)) {
+    const trigger = document.querySelector(`[data-picker-editing-item="${requestedItem}"]`);
+    if (trigger) {
+        trigger.click();
+        find(`[data-picker-service="${trigger.dataset.pickerCurrentService}"]`)?.click();
+        editUrl.searchParams.delete('edit_item');
+        history.replaceState(history.state, '', editUrl);
+    }
+}

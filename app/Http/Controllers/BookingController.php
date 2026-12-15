@@ -9,6 +9,7 @@ use App\Services\BookingService;
 use App\Services\Catalog;
 use App\Services\DatabaseUploads;
 use App\Services\Objections;
+use App\Services\TripTravelTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,10 +22,12 @@ class BookingController extends Controller
         $purchase = null;
         $failure = null;
         $alternatives = collect();
+        $conflicts = [];
         if ($trip) {
             abort_unless($trip->user_id === $request->user()->id, 404);
             $items = $trip->items()->whereNotNull('service_id')->with('service')->orderBy('sort_order')->get();
             abort_if($trip->status === 'booked' || $items->isEmpty(), 404);
+            $quotedEnds = [];
             foreach ($items as $item) {
                 try {
                     $quote = $calendar->quote($item->service, [
@@ -32,12 +35,14 @@ class BookingController extends Controller
                         'quantity' => $item->start_at && $item->end_at ? max(1, (int) $item->start_at->copy()->startOfDay()->diffInDays($item->end_at->copy()->startOfDay())) : 1,
                     ]);
                     $item->estimated_cost = $quote['total_price'];
+                    $quotedEnds[$item->id] = $quote['end_at'];
                 } catch (ValidationException $exception) {
                     $failure = $item->title.' · '.$exception->getMessage();
                     $alternatives = Catalog::services()->where('category_id', $item->service->category_id)->whereKeyNot($item->service_id)->limit(5)->get();
                     break;
                 }
             }
+            $conflicts = app(TripTravelTime::class)->checkoutConflicts($trip, $quotedEnds);
         } else {
             $purchase = $request->validate($this->selectionRules() + ['service_id' => 'required|integer', 'replacement_for_id' => 'nullable|integer']);
             $service = Catalog::services()->findOrFail($purchase['service_id']);
@@ -52,7 +57,7 @@ class BookingController extends Controller
 
         return view('jordan.live.checkout', [
             'trip' => $trip, 'items' => $items, 'purchase' => $purchase, 'token' => Str::uuid(),
-            'failure' => $failure, 'alternatives' => $alternatives,
+            'failure' => $failure, 'alternatives' => $alternatives, 'conflicts' => $conflicts,
         ]);
     }
 

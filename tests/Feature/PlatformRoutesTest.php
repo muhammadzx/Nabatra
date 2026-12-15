@@ -45,7 +45,7 @@ class PlatformRoutesTest extends TestCase
         $paths = [
             '/' => 'JORDAN', '/credits' => 'Image credits', '/destinations' => 'Petra',
             '/destinations/'.$petra->id => 'History and highlights', '/marketplace?type=Camp' => $camp->name,
-            '/marketplace/'.$camp->id => 'Book this experience', '/planner' => 'Create a trip', '/community' => 'Good advice travels',
+            '/marketplace/'.$camp->id => 'Book this experience', '/planner' => 'Create a trip', '/community' => 'Travel Community',
             '/account/login' => 'Sign in', '/account/register' => 'Create your account', '/account/forgot' => 'Forgot password',
             '/provider/apply/business' => 'Tourism business',
         ];
@@ -53,6 +53,21 @@ class PlatformRoutesTest extends TestCase
             $this->get($url)->assertOk()->assertSee($text);
         }
         $this->get('/admin')->assertRedirect(route('login'));
+    }
+
+    public function test_navbar_shows_auth_links_to_guests_and_role_specific_dashboards_to_users(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Log in')->assertSee('Register')->assertDontSee('tourism-user-icon');
+
+        $tourist = User::factory()->create();
+        $this->actingAs($tourist)->get('/')->assertOk()->assertSee('Account options')
+            ->assertDontSee('Admin dashboard')->assertDontSee('Provider dashboard');
+
+        $provider = User::factory()->create();
+        $provider->forceFill(['role' => 'provider'])->save();
+        $this->actingAs($provider)->get('/')->assertOk()->assertSee('Provider dashboard')->assertDontSee('Admin dashboard');
+
+        $this->actingAs($this->admin())->get('/')->assertOk()->assertSee('Admin dashboard')->assertDontSee('Provider dashboard');
     }
 
     public function test_guest_trip_is_stored_and_transferred_to_a_new_tourist(): void
@@ -76,6 +91,8 @@ class PlatformRoutesTest extends TestCase
         $this->assertNull($trip->guest_token);
         $this->assertNotSame('A-safe-test-password-42', $user->password);
         $this->get('/account/trips')->assertOk()->assertSee($trip->title);
+        $this->get('/account')->assertOk()->assertSee('Upcoming trip')->assertSee('Saved destinations')
+            ->assertSee('Recent activity')->assertSee('Upcoming bookings')->assertSee('You have no upcoming bookings.');
         $this->post('/account/logout')->assertRedirect('/');
         $this->withCookie(config('session.cookie'), session()->getId());
         $this->get('/planner/'.$trip->id)->assertNotFound();
@@ -91,17 +108,22 @@ class PlatformRoutesTest extends TestCase
         $petra = Destination::where('name', 'Petra')->firstOrFail();
         $walk = Service::where('destination_id', $jerash->id)->where('service_type', 'activity')->firstOrFail();
         $guide = Service::where('destination_id', $petra->id)->where('service_type', 'guide')->firstOrFail();
+        $guide->update(['duration_minutes' => 120]);
         $this->actingAs($tourist)->post('/planner', $this->tripData())->assertRedirect();
         $trip = $tourist->trips()->firstOrFail();
         $add = route('planner.items', $trip);
-        foreach ([1 => $jerash, 2 => $petra] as $day => $place) {
-            $this->post($add, ['day_number' => $day, 'time' => '10:00', 'destination_id' => $place->id])
-                ->assertSessionHasNoErrors()->assertRedirect(route('planner', $trip).'#trip-day-'.$day);
+        foreach ([[$jerash, '10:00'], [$petra, null]] as [$place, $time]) {
+            $this->post($add, ['day_number' => 1, 'time' => $time, 'destination_id' => $place->id])
+                ->assertSessionHasNoErrors()->assertRedirect(route('planner', $trip).'#trip-day-1');
         }
         $jerashStop = $trip->items()->where('destination_id', $jerash->id)->firstOrFail();
+        $this->postJson($add, ['day_number' => 1, 'destination_id' => $petra->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('destination_id');
+        $this->getJson(route('planner.service-options', [$trip, $guide, 'day_number' => 1]))->assertOk();
         $petraStop = $trip->items()->where('destination_id', $petra->id)->firstOrFail();
         $catalog = route('marketplace.trip', [$trip, $jerashStop]);
-        $this->get(route('planner', $trip))->assertOk()->assertSee('Browse services here');
+        $this->get(route('planner', $trip))->assertOk()->assertSee('View details')->assertSee('Places, services and bookings')
+            ->assertSee('<h3>Ma’an</h3>', false)->assertSee('<h3>Jerash</h3>', false);
         $this->get($catalog)->assertOk()->assertSee($walk->name)->assertSee('Select service')->assertDontSee($guide->name);
         $this->from($catalog)->post($add, ['stop_id' => $jerashStop->id, 'service_id' => $guide->id, 'time' => '10:00'])
             ->assertRedirect($catalog)->assertSessionHasErrors('service_id');
@@ -112,11 +134,65 @@ class PlatformRoutesTest extends TestCase
         $this->post(route('planner.items', [$trip, $serviceItem]), ['stop_id' => $jerashStop->id, 'service_id' => $walk->id, 'time' => '11:00'])
             ->assertSessionHasNoErrors()->assertRedirect(route('planner', $trip).'#trip-day-1');
         $this->assertSame('11:00', $serviceItem->refresh()->start_at->format('H:i'));
-        $this->post($add, ['stop_id' => $petraStop->id, 'service_id' => $guide->id, 'time' => '08:00'])
-            ->assertSessionHasNoErrors()->assertRedirect(route('planner', $trip).'#trip-day-2');
+        $params = [$trip, $walk, 'day_number' => 1, 'include_unavailable' => 1];
+        $slots = $this->getJson(route('planner.service-options', $params))->assertOk()->json('options');
+        $this->assertFalse(collect($slots)->firstWhere('time', '11:00')['available']);
+        $editingSlots = $this->getJson(route('planner.service-options', $params + ['editingItem' => $serviceItem->id]))
+            ->assertOk()->json('options');
+        $this->assertTrue(collect($editingSlots)->firstWhere('time', '11:00')['available']);
+        $this->postJson($add, ['stop_id' => $jerashStop->id, 'service_id' => $walk->id, 'time' => '11:00'])
+            ->assertUnprocessable()->assertJsonValidationErrors('time');
+        $this->postJson($add, ['day_number' => 2, 'service_id' => $guide->id, 'time' => '08:00', 'add_destination' => true])->assertOk();
+        $this->postJson($add, ['day_number' => 2, 'service_id' => $guide->id, 'time' => '08:00'])
+            ->assertUnprocessable()->assertJsonValidationErrors('service_id');
         $this->assertSame(2, $trip->items()->where('item_type', 'service')->count());
         $this->delete(route('planner.remove', [$trip, $jerashStop]))->assertSessionHasErrors('destination_id');
+        $this->deleteJson(route('planner.remove-region', [$trip, $jerashStop]))->assertOk();
+        $this->assertDatabaseMissing('trip_items', ['id' => $serviceItem->id]);
+        $this->assertDatabaseHas('trip_items', ['id' => $petraStop->id]);
         $this->actingAs(User::factory()->create())->get($catalog)->assertNotFound();
+    }
+
+    public function test_slots_and_direct_changes_respect_travel_between_scheduled_destinations(): void
+    {
+        $tourist = User::factory()->create();
+        $this->actingAs($tourist)->post('/planner', $this->tripData())->assertRedirect();
+        $trip = $tourist->trips()->firstOrFail();
+        $jerash = Destination::where('name', 'Jerash')->firstOrFail();
+        $amman = Destination::where('name', 'Amman')->firstOrFail();
+        $service = Service::where('destination_id', $amman->id)->firstOrFail();
+        $service->update(['booking_type' => 'capacity', 'duration_minutes' => 60]);
+        $date = $trip->start_date;
+        $service->availabilityRules()->create([
+            'availability_type' => 'specific_date', 'available_date' => $date->toDateString(),
+            'start_time' => '08:00:00', 'end_time' => '20:00:00', 'capacity' => 4,
+        ]);
+        $trip->items()->create([
+            'destination_id' => $jerash->id, 'day_number' => 1, 'title' => 'Jerash visit',
+            'item_type' => 'destination', 'estimated_cost' => 20,
+            'start_at' => $date->copy()->setTime(9, 1), 'end_at' => $date->copy()->setTime(12, 1),
+        ]);
+        $slots = collect($this->getJson(route('planner.service-options', [$trip, $service, 'day_number' => 1, 'include_unavailable' => 1]))
+            ->assertOk()->json('options'));
+        $data = ['day_number' => 1, 'service_id' => $service->id, 'add_destination' => true];
+        foreach (['09:00', '12:30'] as $time) {
+            $this->assertFalse($slots->firstWhere('time', $time)['available']);
+            $this->postJson(route('planner.items', $trip), $data + ['time' => $time])
+                ->assertUnprocessable()->assertJsonValidationErrors('time');
+        }
+        $this->assertTrue($slots->firstWhere('time', '14:00')['available']);
+        $this->postJson(route('planner.items', $trip), $data + ['time' => '14:00'])->assertOk();
+        $this->get(route('checkout.trip', $trip))->assertOk()->assertSee('Pay and confirm');
+        $trip->items()->where('service_id', $service->id)->update([
+            'start_at' => $date->copy()->setTime(12, 30), 'end_at' => $date->copy()->setTime(13, 30),
+        ]);
+        $this->get(route('checkout.trip', $trip))->assertOk()->assertSee('Day 1: Change '.$service->name.' at 12:30')
+            ->assertSee('edit_item='.$trip->items()->where('service_id', $service->id)->value('id').'#trip-day-1', false)
+            ->assertDontSee('Pay and confirm');
+        $this->get(route('planner', $trip))->assertOk()->assertSee('data-picker-current-service="'.$service->id.'"', false);
+        $this->postJson(route('checkout.store'), ['trip_id' => $trip->id, 'idempotency_key' => (string) Str::uuid(), 'scenario' => 'approved'])
+            ->assertUnprocessable()->assertJsonValidationErrors('schedule');
+        $this->assertDatabaseMissing('bookings', ['trip_id' => $trip->id]);
     }
 
     public function test_trip_picker_shows_available_resources_and_adds_the_selected_place_and_service(): void
@@ -138,6 +214,10 @@ class PlatformRoutesTest extends TestCase
         $remaining = $this->getJson($optionsUrl)->assertOk()->json('options');
         $this->assertNotEmpty($remaining);
         $this->assertNotContains($blockedResource, array_column($remaining, 'resource_id'));
+        $allSlots = $this->getJson($optionsUrl.'&include_unavailable=1')->assertOk()->json('options');
+        $blockedSlots = collect($allSlots)->where('resource_id', $blockedResource);
+        $this->assertNotEmpty($blockedSlots->all());
+        $this->assertTrue($blockedSlots->every(fn ($slot) => ! $slot['available']));
         $selected = $remaining[0];
         $add = route('planner.items', $trip);
         $data = ['day_number' => 1, 'service_id' => $camp->id, 'time' => $selected['time'], 'resource_id' => $selected['resource_id'], 'quantity' => 1];
@@ -147,6 +227,15 @@ class PlatformRoutesTest extends TestCase
             ->assertJsonPath('redirect', route('planner', $trip).'#trip-day-1');
         $this->assertDatabaseHas('trip_items', ['trip_id' => $trip->id, 'item_type' => 'destination', 'destination_id' => $camp->destination_id, 'start_at' => null]);
         $this->assertDatabaseHas('trip_items', ['trip_id' => $trip->id, 'service_id' => $camp->id, 'resource_id' => $selected['resource_id'], 'estimated_cost' => $selected['total']]);
+        $other = Destination::where('governorate', $camp->destination->governorate)->whereKeyNot($camp->destination_id)->firstOrFail();
+        $this->postJson($add, $data + ['add_destination' => true])->assertUnprocessable()->assertJsonValidationErrors('service_id');
+        $this->postJson($add, ['day_number' => 2, 'destination_id' => $other->id, 'governorate' => 'Outside the selected governorate'])
+            ->assertUnprocessable()->assertJsonValidationErrors('destination_id');
+        $this->postJson($add, ['day_number' => 1, 'destination_id' => $other->id, 'governorate' => $other->governorate])
+            ->assertOk();
+        $markup = $this->get(route('planner', $trip))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($markup, 'data-trip-region-open='));
+        $this->postJson($add, ['day_number' => 1, 'title' => 'Parking', 'estimated_cost' => 2])->assertOk();
         $this->actingAs(User::factory()->create())->getJson($optionsUrl)->assertNotFound();
     }
 
@@ -172,8 +261,36 @@ class PlatformRoutesTest extends TestCase
             && str_contains($request['input'], 'Vegetarian') && str_contains($request['input'], 'history')
             && ! str_contains($request['input'], $tourist->email));
         $trip = $tourist->trips()->firstOrFail();
-        $this->assertTrue($trip->items()->where('day_number', 3)->where('service_id', $activity->id)->exists());
+        $this->assertTrue($trip->items()->where('day_number', 3)->where('service_id', $activity->id)->exists(),
+            $trip->items()->get(['day_number', 'title', 'start_at'])->toJson());
         $this->assertTrue($trip->items()->where('day_number', 2)->where('item_type', 'destination')->exists());
+    }
+
+    public function test_guided_trip_reserves_driving_time_from_amman_before_aqaba_bookings(): void
+    {
+        $aqaba = Destination::where('name', 'Aqaba')->firstOrFail();
+        $aqaba->update(['recommended_duration' => 60]);
+        $service = Service::where('destination_id', $aqaba->id)->where('service_type', 'activity')->firstOrFail();
+        $service->update(['duration_minutes' => 60]);
+        $date = now()->addDays(4)->toDateString();
+        foreach (['10:00', '14:00'] as $time) {
+            $service->availabilityRules()->create([
+                'availability_type' => 'specific_date', 'available_date' => $date,
+                'start_time' => $time.':00', 'end_time' => $time === '10:00' ? '11:00:00' : '15:00:00',
+                'capacity' => 4,
+            ]);
+        }
+        $tourist = User::factory()->create();
+        $this->actingAs($tourist)->post('/planner', array_replace($this->tripData(), [
+            'start_date' => $date, 'end_date' => $date, 'planning_type' => 'ai',
+            'starting_location' => 'عمّان', 'destination' => $aqaba->id,
+        ]))->assertSessionHasNoErrors()->assertRedirect();
+        $items = $tourist->trips()->firstOrFail()->items;
+        $visit = $items->firstWhere('item_type', 'destination');
+        $this->assertSame($aqaba->id, $visit->destination_id);
+        $this->assertSame('12:30', $visit->start_at->format('H:i'));
+        $this->assertStringContainsString('Allow 270 minutes', $visit->notes);
+        $this->assertSame('14:00', $items->firstWhere('service_id', $service->id)?->start_at->format('H:i'));
     }
 
     public function test_guided_trip_uses_traveler_preferences_and_available_daily_services(): void
@@ -215,7 +332,7 @@ class PlatformRoutesTest extends TestCase
             $this->assertSame($day === 1, in_array('guesthouse', $types, true));
             $this->assertFalse($items->contains('title', 'Meal estimate'));
         }
-        $this->get(route('planner', $trip))->assertOk()->assertSee('Vegetarian dinner')->assertSee('Traveler reviews');
+        $this->get(route('planner', $trip))->assertOk()->assertSee('Vegetarian dinner')->assertSee('Places, services and bookings');
         $this->get(route('destinations', $place))->assertOk()->assertSee('Reviews of experiences at this destination');
     }
 
@@ -234,6 +351,7 @@ class PlatformRoutesTest extends TestCase
         $this->post('/checkout', $data+['scenario'=>'approved'])->assertRedirect(route('checkout',$order));
         $this->assertSame(2, $tourist->bookings()->count());
         $this->get('/checkout/'.$order->id.'?view=invoice')->assertOk()->assertSee($order->invoice_number);
+        $this->get('/checkout/'.$order->id)->assertOk()->assertSee($order->invoice_number)->assertSee('Print invoice');
         $this->get('/checkout/'.$booking->id)->assertOk()->assertSee('Reschedule');
         $this->actingAs(User::factory()->create())->postJson('/checkout', array_replace($data,['scenario'=>'approved','idempotency_key'=>(string)Str::uuid()]))->assertUnprocessable();
         $this->get('/checkout/'.$order->id)->assertNotFound();
@@ -256,7 +374,7 @@ class PlatformRoutesTest extends TestCase
         $service->availabilityRules()->create(['provider_id'=>$service->provider_id,'availability_type'=>'specific_date',
             'available_date'=>$start->copy()->addDay()->toDateString(),'start_time'=>'09:00','end_time'=>'17:30','is_available'=>false]);
         $this->actingAs($tourist)->get('/checkout/trip/'.$trip->id)->assertOk()->assertSee('Edit the preserved itinerary');
-        $this->get('/planner/'.$trip->id)->assertOk()->assertSee('Item actions')->assertSee('class="trip-stop__remove"', false)
+        $this->get('/planner/'.$trip->id)->assertOk()->assertSee('Remove item')->assertSee('class="trip-stop__remove"', false)
             ->assertSee('service needs attention before booking');
         $data = ['trip_id'=>$trip->id,'idempotency_key'=>(string)Str::uuid(),'scenario'=>'approved'];
         $this->postJson('/checkout',$data)->assertUnprocessable();
@@ -277,6 +395,8 @@ class PlatformRoutesTest extends TestCase
             'service_name'=>$service->name,'total_price'=>100,'commission_rate'=>10,'status'=>'completed','settlement_status'=>'pending',
             'end_at'=>now()->subDays(2),'settlement_due_at'=>now()->addDays(28),'objection_deadline'=>now()->addDays(28)]);
         $this->actingAs($tourist)->post('/checkout/'.$booking->id.'/review',['rating'=>5,'comment'=>'Excellent guide'])->assertSessionHasNoErrors();
+        $this->get('/checkout/'.$booking->id)->assertOk()->assertSee('View review')
+            ->assertSee('Excellent guide')->assertDontSee('Write a review');
         $this->post('/checkout/'.$booking->id.'/objection',['reason'=>'Part of the service was missed'])->assertSessionHasNoErrors();
         $this->assertSame('frozen',$booking->refresh()->settlement_status);
         $objection = $booking->transactions()->where('transaction_type','objection')->firstOrFail();
@@ -304,6 +424,22 @@ class PlatformRoutesTest extends TestCase
         $this->post('/community/'.$post->id,['parent_id'=>$post->id,'content'=>'An early walk.'])->assertSessionHasNoErrors();
         $this->post('/community/'.$post->id.'/reaction')->assertRedirect();
         $this->get('/community/'.$post->id)->assertOk()->assertSee('An early walk.');
+        $comment = $post->replies()->firstOrFail();
+        $reply = $this->postJson('/community/'.$comment->id, ['content' => 'Thanks for the tip.'])->assertCreated();
+        $this->assertStringContainsString('Thanks for the tip.', $reply->json('html'));
+        $nested = $comment->replies()->firstOrFail();
+        $replyToReply = $this->postJson('/community/'.$nested->id, ['content' => '@Maya Khalil: You are welcome.'])->assertCreated();
+        $this->assertStringContainsString('You are welcome.', $replyToReply->json('html'));
+        $this->get('/community')->assertOk()->assertSee('Thanks for the tip.')->assertSee('You are welcome.')
+            ->assertSee('A helpful community')->assertSee('Share advice from your own experience.')
+            ->assertSee('Show 2 replies')->assertDontSee('Hide replies');
+        $this->get(route('community.profile', $tourist))->assertOk()->assertSee($post->content)
+            ->assertDontSee($tourist->email);
+        $repost = $this->postJson(route('community.share', $post), ['content' => 'Worth sharing.'])->assertCreated();
+        $this->assertStringContainsString('Worth sharing.', $repost->json('html'));
+        $this->assertStringContainsString('Reposted', $repost->json('html'));
+        $shared = $tourist->posts()->where('shared_post_id', $post->id)->firstOrFail();
+        $this->get(route('community', $shared))->assertOk()->assertSee('Worth sharing.')->assertSee($post->content);
         $license = "%PDF-1.4 demo document\n".str_repeat('x', 1100000);
         $this->post('/provider/apply',[
             'provider_type'=>'business','business_name'=>'Test Camp','governorate'=>'Aqaba','description'=>'A camp',
@@ -336,6 +472,29 @@ class PlatformRoutesTest extends TestCase
             'compensation','earnings','settlements','penalties','posts','comments','reviews','notifications'] as $tab) {
             $this->get('/admin/'.$tab)->assertOk();
         }
+    }
+
+    public function test_ajax_community_composer_requires_title_and_returns_rendered_post(): void
+    {
+        $tourist = User::factory()->create();
+        $this->actingAs($tourist)->postJson('/community', [
+            'content' => 'A clear description of a day in Petra.',
+            'post_type' => 'experience',
+        ])->assertUnprocessable()->assertJsonValidationErrors('title');
+
+        $response = $this->postJson('/community', [
+            'title' => 'A day in Petra',
+            'content' => 'A clear description of a day in Petra.',
+            'post_type' => 'experience',
+        ])->assertCreated()->assertJsonPath('message', 'Post published.');
+
+        $this->assertStringContainsString('A day in Petra', $response->json('html'));
+        $this->assertDatabaseHas('posts', [
+            'user_id' => $tourist->id,
+            'title' => 'A day in Petra',
+            'content' => 'A clear description of a day in Petra.',
+        ]);
+        $this->get('/community')->assertOk()->assertSee('A day in Petra');
     }
 
     public function test_rescheduling_preserves_the_original_on_failure_and_updates_price_on_success(): void

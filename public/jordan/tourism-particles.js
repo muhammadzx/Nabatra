@@ -2,6 +2,7 @@ const canvas = document.querySelector('.tourism-particles');
 const context = canvas?.getContext('2d');
 
 if (context) {
+    const servicesListing = document.body.classList.contains('services-listing');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const random = (min, max) => min + Math.random() * (max - min);
     const wrap = (value, size) => ((value + 10 + size) % size) - 10;
@@ -38,6 +39,10 @@ if (context) {
     }
 
     function animate(timestamp) {
+        if (servicesListing && previousTime !== null && timestamp - previousTime < 32) {
+            frame = requestAnimationFrame(animate);
+            return;
+        }
         const elapsed = previousTime === null ? 0 : Math.min((timestamp - previousTime) / 1000, .05);
         previousTime = timestamp;
         draw(timestamp / 1000, elapsed);
@@ -48,12 +53,14 @@ if (context) {
         const bounds = canvas.getBoundingClientRect();
         width = bounds.width;
         height = bounds.height;
-        const scale = Math.min(devicePixelRatio || 1, 1.75);
+        const scale = Math.min(devicePixelRatio || 1, servicesListing ? 1.25 : 1.75);
         canvas.width = Math.round(width * scale);
         canvas.height = Math.round(height * scale);
         context.setTransform(scale, 0, 0, scale, 0, 0);
 
-        const count = Math.round(Math.min(420, Math.max(110, width * height / 3100)));
+        const count = servicesListing
+            ? Math.round(Math.min(230, Math.max(75, width * height / 5400)))
+            : Math.round(Math.min(420, Math.max(110, width * height / 3100)));
         particles = Array.from({length: count}, () => ({
             x: random(0, width),
             y: random(0, height),

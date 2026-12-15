@@ -14,6 +14,6 @@
     ];
 @endphp
 <form class="stack" method="POST" action="{{ route('admin.save',[$tab,$row?->id]) }}" enctype="multipart/form-data">@csrf
-    @include('jordan.live.work-fields',['fields'=>$fields,'values'=>$row?->getAttributes()??array_replace(['is_active'=>1,'is_deleted'=>0],old())])
+    @include('jordan.live.work-fields',['fields'=>$fields,'values'=>$row?->getAttributes()??array_replace(['is_active'=>1,'is_deleted'=>0],old() ?? [])])
     <div><button class="btn">{{ $row?'Save changes':'Create' }}</button></div>
 </form>

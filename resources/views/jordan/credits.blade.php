@@ -20,6 +20,31 @@
             <li><a class="text-link" href="https://commons.wikimedia.org/wiki/File:{{ rawurlencode($file) }}">{{ $title }}</a> by {{ $author }} · <a class="text-link" href="https://creativecommons.org/licenses/{{ $license }}/">CC {{ strtoupper(str_replace('/', ' ', $license)) }}</a>@if($author === 'Rob') · <a class="text-link" href="https://www.redseaexplorer.com/">Red Sea Explorer</a>@endif</li>
         @endforeach
         </ul>
+        <h3>Demo catalog photography</h3>
+        <p>These photographs depict Jordanian places and experiences. They illustrate sample listings.</p>
+        <ul>
+        @foreach ([
+            ['Petra Treasury', 'Markv', 'Treasury Petra.jpg'],
+            ['Wadi Rum', 'Verity Cridland', '414 Wadi Rum.jpg'],
+            ['Jordanian shore of the Dead Sea', 'Alexandermcnabb', 'Dead Sea, Jordanian Shore.jpg'],
+            ['Dead Sea satellite view', 'NASA World Wind', 'Dead Sea 1920px.jpg'],
+            ['Petra Guest House', null, 'Food at Cave Bar in Petra Guest House (45044562465).jpg'],
+            ['Historic Ayla, Aqaba', null, 'Ayla01.JPG'],
+            ['Oval Plaza, Jerash', null, '47 Oval Piazza Jerash.jpg'],
+            ['Dune climbing, Wadi Rum', null, '424 Dune climbing.jpg'],
+            ['Wadi Rum desert', null, '420 Wadi Rum.jpg'],
+            ['Bedouin tents, Wadi Rum', null, 'Bedouin tents in Wadi Rum, jordan.jpg'],
+            ['Interior of a Bedouin tent, Wadi Rum', 'Daniel Case', 'Interior of a Bedouin tent in Wadi Rum.jpg'],
+            ['Breakfast in Ajloun', 'Smart Viral', 'Ajlun Breakfast.jpg'],
+            ['Petra Treasury from the Siq', 'Fjmustak', 'Petra treasury.jpg'],
+            ['Poppies at Umm Qais', null, '42 Umm Qais poppies.jpg'],
+            ['Karak Castle', null, 'Karak 1987 06.jpg'],
+            ['Petra Treasury facade detail', 'Dosseman', 'Petra detail of Al Khazneh (The treasury) 1830 panorama.jpg'],
+            ['Wadi Rum Visitors’ Centre', null, "401 Wadi Rum Visitors' centre.jpg"],
+        ] as [$title, $author, $source])
+            <li>{{ $title }}@if($author) by {{ $author }}@endif · <a class="text-link" href="https://commons.wikimedia.org/wiki/File:{{ rawurlencode($source) }}">Original and license</a></li>
+        @endforeach
+        </ul>
     </section>
     <section class="panel">
         <h2>Fonts and libraries</h2>

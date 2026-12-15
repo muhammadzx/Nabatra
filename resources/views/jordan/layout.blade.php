@@ -12,7 +12,7 @@
 </head>
 <body class="@yield('body', 'inner tourism-theme')">
 @php($landingPage = request()->routeIs('home'))
-@php($showParticles = ! $landingPage && ! (request()->routeIs('planner') && request()->route('trip')))
+@php($showParticles = ! $landingPage)
 @php($destinationIndex = request()->routeIs('destinations') && ! request()->route('detail'))
 @if($showParticles)
     <canvas class="tourism-particles" aria-hidden="true" hidden></canvas>
@@ -36,9 +36,25 @@
             <a href="{{ route('account', 'notifications') }}" aria-label="Notifications"><span class="tourism-bell" aria-hidden="true"></span></a>
             <a href="{{ route('account', 'favorites') }}" aria-label="Favorites"><span aria-hidden="true">♡</span></a>
             @auth
-                <a class="tourism-avatar" href="{{ route('account') }}" aria-label="My account">{{ mb_substr(auth()->user()->first_name, 0, 1) }}</a>
+                <div class="tourism-account">
+                    <button type="button" class="tourism-avatar" aria-label="Account options" aria-controls="tourism-account-options" aria-expanded="false">{{ mb_substr(auth()->user()->first_name, 0, 1) }}</button>
+                    <div class="tourism-account-options" id="tourism-account-options" hidden>
+                        <a href="{{ route('account') }}">My account</a>
+                        <a href="{{ route('account', 'settings') }}">Settings</a>
+                        @if(auth()->user()->role === 'admin')
+                            <a href="{{ route('admin') }}">Admin dashboard</a>
+                        @elseif(auth()->user()->role === 'provider')
+                            <a href="{{ route('provider') }}">Provider dashboard</a>
+                        @endif
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit">Sign out</button>
+                        </form>
+                    </div>
+                </div>
             @else
-                <a class="tourism-avatar" href="{{ route('login') }}" aria-label="Sign in"><span aria-hidden="true" class="tourism-user-icon"></span></a>
+                <a class="tourism-auth-link" href="{{ route('login') }}">Log in</a>
+                <a class="tourism-auth-link tourism-auth-link--register" href="{{ route('register') }}">Register</a>
             @endauth
         </div>
 </header>

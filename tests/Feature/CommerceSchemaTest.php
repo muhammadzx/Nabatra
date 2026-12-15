@@ -44,7 +44,7 @@ class CommerceSchemaTest extends TestCase
             'provider_destinations' => 2, 'services' => 3, 'service_resources' => 2,
             'availability' => 4, 'media' => 5, 'trips' => 1, 'trip_items' => 4, 'bookings' => 8,
             'transactions' => 5, 'provider_languages' => 1, 'trip_interests' => 1, 'reviews' => 1,
-            'posts' => 4, 'reactions' => 2, 'favorites' => 4, 'notifications' => 1,
+            'posts' => 5, 'reactions' => 2, 'favorites' => 4, 'notifications' => 1,
         ];
 
         foreach ($expected as $table => $keys) {

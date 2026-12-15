@@ -28,6 +28,20 @@ Run `php artisan db:seed --class=CatalogSeeder` to load the project's example ca
 
 ## Verification
 
+### 30-day local demo
+
+Run `php artisan db:seed --class=ResetDemoDatabaseSeeder` to replace the data in the local `jordan_tourism_v84` database. The reset includes sessions, uploads and queue fixtures, and preserves the migration history. The fixtures cover the 30 calendar days starting on the day the seeder runs in Jordan. A small amount of booking history demonstrates completed bookings, objections and settled payouts. User identities, reservations, payments and application documents are synthetic. Image sources are listed on the site's Credits page.
+
+To load the same dataset into an already migrated, empty database, run `php artisan db:seed --class=DemoMonthSeeder`. Three fixed local accounts are declared in `DemoMonthSeeder::ACCOUNTS`. Other users have randomized credentials. The example queue uses `demo-fixtures` and the authentication fixtures are expired.
+
+The coverage fixtures link ten destinations to ten bookable shuttles. Each shuttle has ten dated availability records and ten confirmed bookings linked to trips, travelers, vehicles and payment records. Run `php artisan db:seed --class=DemoCoverageSeeder` to add these fixtures to an existing monthly demo. Repeating this command preserves the records already added.
+
+The monthly demo also gives every coverage destination a bookable guide and restaurant. Run `php artisan db:seed --class=RegionalServiceSeeder` to fill any of these catalog gaps in an existing coverage dataset.
+
+The national heritage expansion covers all 12 governorates. Run `php artisan db:seed --class=NationalHeritageSeeder` against an existing local demo to add the published archaeological sites and six types of bookable sample offerings without deleting existing records. Site references are stored with each destination. The service operators, prices and availability are demo fixtures.
+
+Run `php artisan test --filter=DemoMonthSeederTest` to verify the dataset in an isolated in-memory database.
+
 Run `php artisan db:seed --class=LinkedExampleSeeder` to load ten linked demo scenarios across the domain tables. Rerunning the seeder preserves existing records and reuses its demo records.
 
 Run `php artisan test --filter=CommerceSchemaTest` for the in-memory test. To run the same test against the configured, migrated MySQL database in PowerShell:

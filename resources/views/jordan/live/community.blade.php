@@ -1,24 +1,87 @@
 @extends('jordan.live.page', ['title' => 'Community'])
 @section('platform')
-@include('jordan.live.banner', ['heading' => 'Good advice travels', 'eyebrow' => 'Travel community', 'scene' => 'community', 'summary' => 'Share a travel tip, ask a question or find a recommendation.'])
-<div class="split"><div class="stack">
-    @auth
-        <section class="panel"><h2>Start a conversation</h2>
-        <form class="stack" action="{{ route('community.store') }}" method="POST" enctype="multipart/form-data">@csrf
-            <label>Post type<select name="post_type">@foreach(['experience'=>'Experience','question'=>'Question','discussion'=>'Discussion'] as $key=>$label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
-                @if(auth()->user()->role === 'provider' && auth()->user()->providerProfile?->verification_status === 'approved')<option value="promotional">Provider promotion</option>@endif
-            </select></label>
-            <label>Destination<select name="destination_id"><option value="">None</option>@foreach($places as $place)<option value="{{ $place->id }}">{{ $place->name }}</option>@endforeach</select></label>
-            <label>What would you like to share?<textarea name="content" maxlength="1500" required>{{ old('content') }}</textarea></label>
-            <label>Images (up to four)<input type="file" name="images[]" multiple accept="image/png,image/jpeg,image/webp"></label>
-            <div><button class="btn">Publish post</button></div>
-        </form></section>
-    @else <div><a class="btn" href="{{ route('login') }}">Sign in to join the conversation</a></div>@endauth
-    <div class="tabs">@foreach([''=>'All','experience'=>'Experiences','question'=>'Questions','discussion'=>'Discussions','promotional'=>'Promotions'] as $key=>$label)
-        <a class="tab" href="{{ route('community',['type'=>$key]) }}">{{ $label }}</a>@endforeach</div>
-    @forelse($posts as $post) @include('jordan.live.post',['depth'=>0]) @empty <p class="empty">No conversations to show.</p> @endforelse
-    @include('jordan.live.pager',['records'=>$posts])
-</div><aside class="panel stack"><h2>Explore by destination</h2>
-    @foreach($places->take(8) as $place)<a class="text-link" href="{{ route('destinations',$place->id) }}">{{ $place->name }}</a>@endforeach
-</aside></div>
+<div class="community-layout">
+    <aside class="community-layout__filters">
+        <nav class="panel community-filter" aria-label="Community posts">
+            <h2>Community</h2>
+            @foreach(['' => 'All posts', 'experience' => 'Experiences', 'discussion' => 'Discussions', 'question' => 'Questions', 'promotional' => 'Promotions'] as $type => $label)
+                <a href="{{ route('community', array_merge(Arr::except($filters, ['type', 'mine']), $type ? ['type' => $type] : [])) }}" @if(!request()->boolean('mine') && ($filters['type'] ?? '') === $type) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+            @auth
+                <a href="{{ route('community', array_merge(Arr::except($filters, ['type', 'mine']), ['mine' => 1])) }}" @if(request()->boolean('mine')) aria-current="page" @endif>My posts</a>
+            @endauth
+        </nav>
+        <section class="panel community-guidelines" aria-labelledby="community-guidelines-title">
+            <h2 id="community-guidelines-title">A helpful community</h2>
+            <ul>
+                <li>Share advice from your own experience.</li>
+                <li>Tag the destination to help other travelers.</li>
+                <li>Keep questions and replies kind and useful.</li>
+            </ul>
+        </section>
+    </aside>
+
+    <div class="community-layout__feed">
+        <div class="community-feed-header">
+            <h1>Travel Community</h1>
+            @auth
+                <button class="btn" type="button" data-open-community-composer>+ Create post</button>
+            @else
+                <a class="btn" href="{{ route('login') }}">Sign in to post</a>
+            @endauth
+        </div>
+        <form class="community-search" role="search" action="{{ route('community') }}" method="GET">
+            @foreach(Arr::except($filters, 'q') as $key => $value)
+                @if(filled($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
+            @endforeach
+            <input name="q" type="search" aria-label="Search community" placeholder="Search community…" maxlength="150" value="{{ $filters['q'] ?? '' }}">
+            <button class="btn secondary" type="submit">Search</button>
+        </form>
+        <p class="notice" role="status" data-composer-notice hidden></p>
+        <div class="stack" data-community-feed>
+            @forelse($posts as $post)
+                @include('jordan.live.post')
+            @empty
+                <p class="empty" data-community-empty>No conversations to show.</p>
+            @endforelse
+        </div>
+        @include('jordan.live.pager', ['records' => $posts, 'centered' => true])
+    </div>
+
+    <aside class="community-layout__aside">
+        @if($popularPlaces->isNotEmpty())
+            <section class="panel community-popular">
+                <h2>Popular destinations</h2>
+                @foreach($popularPlaces as $place)
+                    <a href="{{ route('community', ['destination' => $place->id]) }}">
+                        <img src="{{ asset($place->media->first()?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="" loading="lazy">
+                        <span><strong>{{ $place->name }}</strong><small>{{ $place->conversations_count }} {{ Str::plural('post', $place->conversations_count) }}</small></span>
+                    </a>
+                @endforeach
+            </section>
+        @endif
+        <section class="panel community-planner">
+            <h2>Plan your next adventure</h2>
+            <a class="btn" href="{{ route('planner', ['mode' => 'ai']) }}">AI Trip Planner</a>
+        </section>
+    </aside>
+</div>
+@auth
+    @include('jordan.live.community-composer')
+@endauth
+<dialog class="community-image-viewer" data-community-image-viewer aria-label="Image viewer">
+    <div class="community-image-viewer__header">
+        <span data-community-image-count aria-live="polite"></span>
+        <button type="button" data-close-community-image aria-label="Close image viewer">×</button>
+    </div>
+    <div class="community-image-viewer__stage" tabindex="0" aria-label="Post images">
+        <button class="community-image-viewer__nav community-image-viewer__nav--previous" type="button" data-community-image-previous aria-label="Previous image">‹</button>
+        <img data-community-image-main alt="">
+        <button class="community-image-viewer__nav community-image-viewer__nav--next" type="button" data-community-image-next aria-label="Next image">›</button>
+    </div>
+</dialog>
 @endsection
+@push('scripts')
+    <script type="module" src="{{ asset('jordan/community-comments.js') }}"></script>
+    @auth<script type="module" src="{{ asset('jordan/community-composer.js') }}"></script>@endauth
+@endpush
