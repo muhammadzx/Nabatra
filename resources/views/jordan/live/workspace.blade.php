@@ -5,7 +5,7 @@ $accountOverview = $workspace === 'account' && $tab === 'overview';
 $providerWorkspace = $workspace === 'provider';
 $providerOverview = $workspace === 'provider' && $tab === 'overview';
 $providerProfilePage = $workspace === 'provider' && $tab === 'profile';
-$providerServicesPage = $workspace === 'provider' && $tab === 'services';
+$providerServicesPage = $workspace === 'provider' && in_array($tab, ['services', 'resources'], true);
 $providerNavIcons = [
     'overview'=>'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     'services'=>'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',

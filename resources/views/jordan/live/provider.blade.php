@@ -78,7 +78,7 @@
         </div>
     </section>
 @else
-@if(!in_array($tab, ['profile', 'services'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
+@if(!in_array($tab, ['profile', 'services', 'resources'], true))<p class="lead">{{ $profile->business_name }} · {{ str($profile->provider_type)->headline() }}</p>@endif
 @if($tab==='notifications')
     @include('jordan.live.notifications')
 @elseif($tab==='settings')
@@ -331,7 +331,9 @@
             <div class="provider-service-modal__actions"><button class="provider-profile__cancel" type="button" data-service-close>Cancel</button><button class="btn" type="submit" form="service-editor" data-service-submit>{{ $serviceErrors && old('_service_id') ? 'Save changes' : 'Create service' }}</button></div>
         </dialog>
     </section>
-@elseif(in_array($tab,['resources','availability'],true))
+@elseif($tab==='resources')
+    @include('jordan.live.provider-resources')
+@elseif($tab==='availability')
     @php
         $status = ['active'=>'Active','inactive'=>'Inactive'];
         $yes = [1=>'Yes',0=>'No'];

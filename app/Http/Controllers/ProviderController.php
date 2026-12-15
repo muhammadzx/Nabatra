@@ -90,7 +90,13 @@ class ProviderController extends Controller
                 ->withCount(['bookings' => fn ($query) => $query->where('record_type', 'booking')])->latest()->get(),
                 'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->orderBy('name')->get(),
                 'serviceTypes' => $this->serviceTypes($profile)],
-            'resources' => ['records' => $profile->resources()->with('service')->latest()->get(), 'services' => $profile->services()->get()],
+            'resources' => [
+                'records' => $profile->resources()->with('service')
+                    ->withExists(['bookings as booked' => fn ($q) => $q->where('record_type', 'booking')
+                        ->whereIn('status', ['confirmed', 'completed'])->where('start_at', '<=', now())->where('end_at', '>', now())])
+                    ->orderBy('resource_number')->get(),
+                'services' => $profile->services()->where('booking_type', 'resource')->orderBy('name')->get(),
+            ],
             'availability' => ['records' => $profile->availabilityRules()->where('is_deleted', false)->with(['service', 'resource'])->latest()->get(),
                 'services' => $profile->services()->get(), 'resources' => $profile->resources()->get()],
             'coverage' => $profile->provider_type === 'guide'
