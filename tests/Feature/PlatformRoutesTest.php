@@ -61,13 +61,13 @@ class PlatformRoutesTest extends TestCase
 
         $tourist = User::factory()->create();
         $this->actingAs($tourist)->get('/')->assertOk()->assertSee('Account options')
-            ->assertDontSee('Admin dashboard')->assertDontSee('Provider dashboard');
+            ->assertDontSeeText('Dashboard');
 
         $provider = User::factory()->create();
         $provider->forceFill(['role' => 'provider'])->save();
-        $this->actingAs($provider)->get('/')->assertOk()->assertSee('Provider dashboard')->assertDontSee('Admin dashboard');
+        $this->actingAs($provider)->get('/')->assertOk()->assertSee('href="'.route('provider').'"', false)->assertSeeText('Dashboard')->assertDontSee('Admin dashboard');
 
-        $this->actingAs($this->admin())->get('/')->assertOk()->assertSee('Admin dashboard')->assertDontSee('Provider dashboard');
+        $this->actingAs($this->admin())->get('/')->assertOk()->assertSee('href="'.route('admin').'"', false)->assertSeeText('Dashboard')->assertDontSee('Provider dashboard');
     }
 
     public function test_guest_trip_is_stored_and_transferred_to_a_new_tourist(): void
@@ -452,11 +452,25 @@ class PlatformRoutesTest extends TestCase
         $download = $this->get(route('provider.license', $profile))->assertOk()->assertDownload(basename($profile->license_path));
         $this->assertSame(hash('sha256', $license), hash('sha256', $download->getContent()));
         $this->get('/provider')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/providers?list=pending&q=LIC-TEST&type=other')
+            ->assertOk()->assertSeeText('Test Camp')->assertSeeText('Approve provider')->assertSee(route('provider.license.preview',$profile));
+        $this->get(route('provider.license.preview',$profile))->assertOk()->assertHeader('Content-Type','application/pdf');
+        $this->get(route('provider.license',$profile))->assertDownload();
+        $this->post('/admin/manage/applications/'.$profile->id,['verification_status'=>'rejected'])->assertSessionHasErrors('rejection_reason');
         $this->actingAs($admin)->post('/admin/manage/applications/'.$profile->id,['verification_status'=>'approved'])->assertSessionHasNoErrors();
         $this->assertSame('provider',$tourist->refresh()->role);
+        $profile->refresh()->update(['license_expiry_date'=>today()->addDays(15)]);
+        $this->get('/admin/providers?list=expiring&q=LIC-TEST')->assertOk()->assertSeeText('Test Camp')->assertDontSeeText('Approve provider');
+        $this->get('/admin/providers?list=pending&q=LIC-TEST')->assertOk()->assertSeeText('No providers match');
+        $profile->update(['verification_status'=>'pending']);
+        $this->post('/admin/manage/applications/'.$profile->id,['verification_status'=>'rejected','rejection_reason'=>'Incomplete license'])->assertSessionHasNoErrors();
+        $this->get('/admin/providers?q=LIC-TEST')->assertSeeText('Incomplete license');
+        $profile->update(['verification_status'=>'approved','rejection_reason'=>null]);
         $this->actingAs($tourist)->get('/provider/services')->assertOk()->assertSee('Add service');
-        $category = \App\Models\Category::where('type','service')->firstOrFail();
+        $category = \App\Models\Category::where('type','service')->where('name','Activity')->firstOrFail();
+        \Illuminate\Support\Facades\Storage::fake('public');
         $this->post('/provider/manage/services', [
+            'destination_id'=>Destination::firstOrFail()->id,'image'=>UploadedFile::fake()->image('tour.jpg'),
             'category_id'=>$category->id,'name'=>'New tour','description'=>'A tour','service_type'=>'activity','price'=>25,
             'pricing_type'=>'person','booking_type'=>'capacity','max_participants'=>8,'duration_minutes'=>120,'status'=>'active',
         ])->assertSessionHasNoErrors();
@@ -546,6 +560,42 @@ class PlatformRoutesTest extends TestCase
         $this->assertSame('recorded',$liability->refresh()->status);
         $this->assertEquals(15,$liability->children()->where('transaction_type','penalty_recovery')->firstOrFail()->amount);
     }
+    public function test_admin_tourist_list_filters_pages_exports_and_changes_status(): void
+    {
+        $admin = $this->admin();
+        $admin->forceFill(['first_name'=>'TouristFixture'])->save();
+        $users = User::factory()->count(12)->create(['first_name'=>'TouristFixture','role'=>'tourist','status'=>'active']);
+        $url = '/admin/users?q=TouristFixture&status=active';
+        $this->actingAs($admin)->get($url.'&page=2')->assertOk()
+            ->assertViewHas('records', fn ($rows) => $rows->total() === 12 && $rows->count() === 2);
+        $csv = $this->get($url.'&export=csv')->assertOk()->streamedContent();
+        $this->assertStringNotContainsString($admin->email, $csv);
+        foreach ($users as $user) {
+            $this->assertStringContainsString($user->email, $csv);
+        }
+        $this->from($url)->post('/admin/manage/users/'.$user->id, ['status'=>'suspended'])->assertRedirect($url);
+        $this->get('/admin/users?status=suspended&q='.urlencode($user->email))->assertOk()->assertSeeText($user->email);
+    }
+
+    public function test_admin_period_includes_the_last_minute_and_survives_navigation(): void
+    {
+        $this->actingAs($this->admin());
+        foreach (['09:59:59','10:00:00','10:15:59','10:16:00'] as $time) {
+            User::factory()->create(['role'=>'tourist','created_at'=>'2025-01-02 '.$time]);
+        }
+        $range = '?from=2025-01-02T10:00&to=2025-01-02T10:15';
+        $this->get('/admin'.$range)->assertOk()->assertSee('data-periods')->assertSee('from=2025-01-02T10%3A00', false)
+            ->assertViewHas('counts', fn ($counts) => $counts['Users'] === 2);
+        $this->get('/admin/users')->assertOk()->assertViewHas('records', fn ($rows) => $rows->total() === 2)
+            ->assertViewHas('growth', fn ($growth) => array_sum($growth) === 2);
+        $this->get('/admin/bookings?from=2025-03-03T11:00&to=2025-03-04T16:30')->assertOk();
+        $this->get('/admin')->assertSee('value="2025-03-04T16:30"', false);
+        $this->get('/admin/services?reset_period=1')->assertRedirect();
+        $this->get('/admin/users')->assertSee(today()->format('Y-m-d').'T23:59');
+        $this->getJson('/api/admin/users'.$range)->assertOk();
+        $this->getJson('/admin/users?from=2025-01-03T10:00&to=2025-01-02T10:15')->assertUnprocessable();
+    }
+
     private function tripData(): array
     {
         return ['title'=>'Test itinerary','start_date'=>now()->addDays(4)->toDateString(),'end_date'=>now()->addDays(6)->toDateString(),

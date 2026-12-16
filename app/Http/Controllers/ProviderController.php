@@ -88,17 +88,17 @@ class ProviderController extends Controller
             'services' => ['records' => $profile->services()
                 ->with(['category','media' => fn ($query) => $query->where('is_active', true)->where('is_deleted', false)->orderByDesc('is_primary')->orderBy('sort_order'),
                     'resources' => fn ($query) => $query->whereIn('resource_type', ['room', 'table', 'tent'])->orderBy('id')])
-                ->withCount(['bookings' => fn ($query) => $query->where('record_type', 'booking')])->latest()->get(),
+                ->withCount(['bookings' => fn ($query) => $query->where('record_type', 'booking')])->latest()->orderByDesc('id')->get(),
                 'categories' => Catalog::categories('service')->get(), 'places' => Catalog::destinations()->orderBy('name')->get(),
                 'serviceTypes' => $this->serviceTypes($profile)],
             'resources' => [
                 'records' => $profile->resources()->with('service')
                     ->withExists(['bookings as booked' => fn ($q) => $q->where('record_type', 'booking')
                         ->whereIn('status', ['confirmed', 'completed'])->where('start_at', '<=', now())->where('end_at', '>', now())])
-                    ->orderBy('resource_number')->get(),
+                    ->latest()->orderByDesc('id')->get(),
                 'services' => $profile->services()->where('booking_type', 'resource')->orderBy('name')->get(),
             ],
-            'availability' => ['records' => $profile->availabilityRules()->where('is_deleted', false)->with(['service', 'resource'])->latest()->get(),
+            'availability' => ['records' => $profile->availabilityRules()->where('is_deleted', false)->with(['service', 'resource'])->latest()->orderByDesc('id')->get(),
                 'services' => $profile->services()->get(), 'resources' => $profile->resources()->get()],
             'coverage' => $profile->provider_type === 'guide'
                 ? ['places' => Catalog::destinations()->get(), 'covered' => $profile->destinationAssignments()->where('is_active', true)->where('is_deleted', false)->pluck('destination_id')->all(),

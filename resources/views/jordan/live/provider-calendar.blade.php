@@ -34,7 +34,7 @@
                 @foreach($days as $date=>$items)
                     @php($day = $first->addDays($loop->index))
                     <button type="button" data-date="{{ $date }}" data-title="{{ $day->format('F j, Y') }}"
-                        aria-label="{{ $day->format('l, F j, Y') }}, {{ $items->count() }} bookings"
+                        aria-label="{{ $day->format('l, F j, Y') }}, {{ $items->count() }} {{ Str::plural("booking", $items->count()) }}"
                         aria-pressed="{{ $selected->isSameDay($day) ? 'true' : 'false' }}"
                         @class(['cal-day','outside'=>!$week && !$day->isSameMonth($selected),'today'=>$day->isToday()])>
                         <span>{{ $day->day }}</span>

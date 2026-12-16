@@ -24,16 +24,150 @@ class AdminController extends Controller
 {
     public function index(Request $request, string $tab = 'overview')
     {
+        $key = 'admin.period.'.$request->user()->id;
+        if ($request->boolean('reset_period')) {
+            $request->session()->forget($key);
+            return redirect()->to($request->fullUrlWithoutQuery(['reset_period','from','to','page']));
+        }
+        if ($this->period($request)) {
+            $request->session()->put($key, $request->only('from', 'to'));
+        } else {
+            $request->query->add($request->session()->get($key, [
+                'from' => today()->subDays(29)->format('Y-m-d\TH:i'),
+                'to' => today()->format('Y-m-d').'T23:59',
+            ]));
+        }
+
+        if (in_array($tab, ['providers', 'applications'], true)) {
+            return $this->providers($request, $tab);
+        }
+        if ($tab === 'users') {
+            return $this->tourists($request);
+        }
         return view('jordan.live.admin', $this->dashboardData($request, $tab));
+    }
+
+    private function period(Request $request): array
+    {
+        $dates = $request->validate([
+            'from' => 'required_with:to|nullable|date_format:Y-m-d\\TH:i',
+            'to' => 'required_with:from|nullable|date_format:Y-m-d\\TH:i|after_or_equal:from',
+        ]);
+        if (empty($dates['from'])) {
+            return [];
+        }
+        return [\Carbon\Carbon::parse($dates['from']), \Carbon\Carbon::parse($dates['to'])->addMinute()];
+    }
+
+    private function providers(Request $request, string $tab)
+    {
+        $filters = $request->validate([
+            'q'=>'nullable|string|max:100',
+            'type'=>'nullable|in:accommodation,restaurant,guide,other',
+            'list'=>'nullable|in:all,pending,expiring',
+        ]);
+        $list = $filters['list'] ?? ($tab === 'applications' ? 'pending' : 'all');
+        [$from, $until] = $this->period($request);
+        $base = ProviderProfile::where('provider_profiles.created_at', '>=', $from)->where('provider_profiles.created_at', '<', $until);
+        $active = (clone $base)->where('verification_status', 'approved')
+            ->whereHas('user', fn ($q) => $q->where('role', 'provider')->where('status', 'active'));
+        $pending = (clone $base)->where('verification_status', 'pending');
+        $expiring = (clone $base)->where('verification_status', 'approved')
+            ->whereBetween('license_expiry_date', [today()->toDateString(), today()->addDays(30)->toDateString()]);
+        $types = ['accommodation'=>'Accommodation','restaurant'=>'Restaurants','guide'=>'Tour guides','other'=>'Other'];
+        $typeSql = "CASE WHEN provider_type = 'guide' OR c.name = 'Independent guide' THEN 'guide'
+            WHEN c.name = 'Accommodation host' THEN 'accommodation'
+            WHEN c.name = 'Restaurant operator' THEN 'restaurant' ELSE 'other' END";
+        $grouped = (clone $active)->leftJoin('categories as c','c.id','=','provider_profiles.category_id')
+            ->selectRaw("$typeSql AS kind, COUNT(*) AS total")->groupBy('kind')->pluck('total','kind');
+        $distribution = collect($types)->map(fn ($label,$key) => (int) $grouped->get($key,0));
+        $stats = ['Total providers'=>$base->count(),'Active'=>$distribution->sum(),
+            'Applications'=>$pending->count(),'Expiring licenses'=>$expiring->count()];
+        $query = clone (match ($list) {
+            'pending'=>$pending, 'expiring'=>$expiring, default=>$base,
+        });
+        $query->with('user')->leftJoin('categories as c','c.id','=','provider_profiles.category_id')
+            ->select('provider_profiles.*')->selectSub(DB::table('uploaded_files')->select('mime_type')
+                ->whereColumn('path','provider_profiles.license_path'), 'license_mime')->selectRaw("$typeSql AS kind");
+        if ($filters['type'] ?? null) {
+            $query->whereRaw("($typeSql) = ?", [$filters['type']]);
+        }
+        if ($term = trim($filters['q'] ?? '')) {
+            $query->where(fn ($q) => $q->where('business_name','like',"%$term%")
+                ->orWhere('governorate','like',"%$term%")->orWhere('license_number','like',"%$term%")
+                ->orWhereHas('user',fn ($user) => $user->where('email','like',"%$term%")));
+        }
+        $records = $query->orderBy($list === 'expiring' ? 'license_expiry_date' : 'provider_profiles.created_at',
+            $list === 'expiring' ? 'asc' : 'desc')->orderByDesc('provider_profiles.id')->paginate(10)->withQueryString();
+        if ($records->currentPage() > $records->lastPage()) {
+            return redirect($records->url($records->lastPage()));
+        }
+        return view('jordan.live.admin', compact('tab','filters','list','stats','distribution','types','records'));
+    }
+
+    private function tourists(Request $request)
+    {
+        $filters = $request->validate([
+            'q' => 'nullable|string|max:100', 'status' => 'nullable|in:active,inactive,suspended',
+            'sort' => 'nullable|in:newest,oldest',
+        ]);
+        $period = $this->period($request);
+        $tourists = User::where('role', 'tourist');
+        if ($period) {
+            $tourists->where('created_at', '>=', $period[0])->where('created_at', '<', $period[1]);
+        }
+        $query = (clone $tourists)->select('id','first_name','last_name','email','status','created_at','profile_image')
+            ->withCount(['bookings' => fn ($q) => $q->where('record_type', 'booking')
+                ->when($period, fn ($rows) => $rows->where('created_at', '>=', $period[0])->where('created_at', '<', $period[1]))]);
+        if ($filters['status'] ?? null) {
+            $query->where('status', $filters['status']);
+        }
+        foreach (preg_split('/\s+/u', trim($filters['q'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $query->where(fn ($q) => $q->where('first_name','like',"%$word%")
+                ->orWhere('last_name','like',"%$word%")->orWhere('email','like',"%$word%"));
+        }
+        $direction = ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc';
+        $query->orderBy('created_at', $direction)->orderBy('id', $direction);
+        if ($request->query('export') === 'csv') {
+            return response()->streamDownload(function () use ($query) {
+                $file = fopen('php://output', 'w');
+                fwrite($file, "\xEF\xBB\xBF");
+                fputcsv($file, ['Tourist','Email','Joined','Bookings','Status'], ',', '"', '');
+                foreach ($query->lazy(500) as $user) {
+                    $fields = [trim($user->first_name.' '.$user->last_name), $user->email,
+                        $user->created_at?->toDateString(), $user->bookings_count, $user->status];
+                    fputcsv($file, array_map(fn ($v) => preg_match('/^\s*[=+@-]/u', (string) $v) ? "'".$v : $v, $fields), ',', '"', '');
+                }
+                fclose($file);
+            }, 'tourists-'.today()->toDateString().'.csv', ['Content-Type'=>'text/csv; charset=UTF-8','Cache-Control'=>'private, no-store']);
+        }
+        $records = $query->paginate(10)->withQueryString();
+        if ($records->currentPage() > $records->lastPage()) {
+            return redirect($records->url($records->lastPage()));
+        }
+        $totals = (clone $tourists)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total','status');
+        $start = $period[0]->copy()->startOfMonth();
+        $last = $period[1]->copy()->subMinute();
+        $monthly = $tourists->where('created_at', '>=', $start)
+            ->selectRaw('SUBSTR(created_at, 1, 7) AS period, COUNT(*) AS total')->groupBy('period')->pluck('total','period');
+        $growth = [];
+        for ($month = $start; $month <= $last; $month->addMonth()) {
+            $growth[$month->format('M Y')] = (int) $monthly->get($month->format('Y-m'), 0);
+        }
+        return view('jordan.live.admin', compact('records','totals','growth','filters') + ['tab'=>'users']);
     }
 
     public function dashboardData(Request $request, string $tab): array
     {
+        $period = $this->period($request);
+        $scope = fn ($query) => $period
+            ? $query->where('created_at', '>=', $period[0])->where('created_at', '<', $period[1])
+            : $query;
         if ($tab === 'overview') {
-            return ['tab' => $tab, 'counts' => [
-                'Users' => User::count(), 'Services' => Service::count(), 'Booking orders' => Booking::where('record_type', 'order')->count(),
-                'Pending applications' => ProviderProfile::where('verification_status', 'pending')->count(),
-                'Open objections' => Transaction::where('transaction_type', 'objection')->where('status', 'submitted')->count(),
+            return ['tab' => $tab, 'period' => $period, 'counts' => [
+                'Users' => $scope(User::query())->count(), 'Services' => $scope(Service::query())->count(), 'Booking orders' => $scope(Booking::where('record_type', 'order'))->count(),
+                'Pending applications' => $scope(ProviderProfile::where('verification_status', 'pending'))->count(),
+                'Open objections' => $scope(Transaction::where('transaction_type', 'objection'))->where('status', 'submitted')->count(),
             ]];
         }
 
@@ -67,7 +201,7 @@ class AdminController extends Controller
             $query->where($status, $filters['status']);
         }
 
-        return ['tab' => $tab, 'records' => $query->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(15)->appends($request->except(['render', 'page'])),
+        return ['tab' => $tab, 'records' => $scope($query)->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(15)->appends($request->except(['render', 'page'])),
             'categories' => $tab === 'destinations' ? Catalog::categories('destination')->get() : collect(),
         ];
     }

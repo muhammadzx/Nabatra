@@ -1,0 +1,54 @@
+.tourist-admin { display:grid; gap:16px; min-width:0; container-type:inline-size; font-size:14px; color:#eae9e4; --ta-line:#ffffff15 }
+.tourist-admin .ta-top,.ta-user,.ta-search,.ta-dialog form div { display:flex; align-items:center; gap:12px }
+.tourist-admin .ta-top { justify-content:space-between; flex-wrap:wrap }
+.platform .tourist-admin :is(h1,h2) { font:700 18px/1.3 var(--site-font,sans-serif); color:#f4eee5; margin:0; letter-spacing:normal }
+.platform .tourist-admin h1 { font-size:27px }
+.ta-top a,.ta-user div span,.ta-range,.ta-head,.ta-stats span,.ta-row small { color:#c2c9c1 }
+.ta-top a { text-decoration:none; padding:8px 0 }
+.ta-top a:hover { color:#dfa970 }
+.ta-stats { display:grid; gap:12px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.ta-card,.ta-dialog { min-width:0; background:rgba(33,43,37,.95); border:1px solid #ffffff0c; border-radius:14px; padding:18px }
+.ta-stats .ta-card { display:grid; gap:6px }
+.ta-stats strong { font-size:23px }
+.tourist-admin svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.ta-stats svg { color:#e0a570; margin-bottom:4px }
+.ta-plot { position:relative; height:clamp(165px,22vh,235px); margin-top:12px }
+.platform .tourist-admin :is(input,select) { min-width:0; width:auto; min-height:0; height:42px; background:#202923; border:1px solid #465149; border-radius:9px; padding:0 12px; font:inherit; color:#eceee9 }
+.platform .ta-top select { height:36px; border-color:transparent; color:#d6d8d1 }
+.ta-search { margin:16px 0 10px }
+.tourist-admin .ta-search label { position:relative; flex:1; display:block; min-width:0; margin:0 }
+.platform .ta-search input { width:100%; padding-left:40px }
+.platform .tourist-admin :is(.ta-action,.ta-search button) { display:grid; place-items:center; padding:0; min-height:0; width:38px; height:38px; background:transparent; color:#eee; border:0; border-radius:9px; cursor:pointer }
+.platform .ta-search button { position:absolute; top:2px; left:2px }
+.platform .tourist-admin :is(.ta-action,.ta-search button):hover { background:#ffffff12; color:#e0a570 }
+.ta-row { display:grid; grid-template-columns:minmax(0,2.3fr) 1fr .8fr 1fr 38px; gap:12px; align-items:center; padding:13px 0; border-bottom:1px solid var(--ta-line) }
+.ta-head,.ta-range { font-size:13px }
+.ta-user { min-width:0; overflow-wrap:anywhere }
+.ta-user div { min-width:0; display:grid; gap:2px }
+.ta-user div span { font-size:13px }
+.ta-photo { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; background:#514333; color:#e2ac75; overflow:hidden }
+.ta-photo img { width:100%; height:100%; object-fit:cover }
+.ta-active { color:#a3c49d }
+.ta-suspended { color:#ef8b73 }
+.ta-inactive { color:#c0bbae }
+.ta-row small { display:none }
+.ta-range { margin-top:16px }
+.ta-dialog { width:min(380px,94vw); margin:auto; color:#eee; background:#202923; padding:24px }
+.ta-dialog::backdrop { background:#000a; backdrop-filter:blur(4px) }
+.ta-dialog p { overflow-wrap:anywhere }
+.tourist-admin .ta-dialog select { display:block; width:100%; margin:8px 0 20px }
+.ta-dialog form div { justify-content:flex-end; flex-wrap:wrap }
+@container(max-width:700px) {
+    .ta-search { flex-wrap:wrap; gap:8px }
+    .ta-search label { flex-basis:100% !important }
+    .ta-search select { flex:1 }
+    .ta-row { grid-template-columns:1fr 1fr auto; font-size:13px; gap:8px }
+    .ta-head { display:none }
+    .ta-user { grid-column:1/3 }
+    .ta-action { grid-area:1/3; justify-self:end }
+    .ta-row small { display:block; font-size:11px }
+    .ta-card { padding:12px }
+    .ta-stats { gap:6px; font-size:12px }
+    .ta-stats .ta-card { padding:9px; grid-template-rows:auto 1fr auto; overflow-wrap:anywhere }
+    .ta-stats strong { font-size:20px }
+}

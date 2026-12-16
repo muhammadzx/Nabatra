@@ -7,7 +7,7 @@
         @auth
             <form method="POST" action="{{ route('account.favorite', ['destination', $record->id]) }}">
                 @csrf
-                <button class="destination-save" type="submit" aria-label="Save {{ $record->name }} to favorites" aria-pressed="{{ $record->is_saved ? 'true' : 'false' }}">
+                <button class="destination-save" type="submit" aria-label="{{ $record->is_saved ? 'Remove '.$record->name.' from favorites' : 'Save '.$record->name.' to favorites' }}" aria-pressed="{{ $record->is_saved ? 'true' : 'false' }}">
                     <span aria-hidden="true">{{ $record->is_saved ? '♥' : '♡' }}</span>
                 </button>
             </form>

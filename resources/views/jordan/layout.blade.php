@@ -76,8 +76,9 @@
     </section>
 @endauth
 @yield('content')
-@if(session('message'))
-    <p class="flash-toast" role="status">{{ session('message') }}</p>
+@php($adminError = request()->routeIs('admin') && $errors->any())
+@if(session('message') || $adminError)
+    <p @class(['flash-toast','flash-toast--error'=>$adminError]) role="{{ $adminError ? 'alert' : 'status' }}">{{ $adminError ? implode(' ', $errors->all()) : session('message') }}</p>
     <script>
         const flashNotice = document.currentScript.previousElementSibling;
         window.setTimeout(() => {

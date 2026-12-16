@@ -56,7 +56,7 @@ class CatalogController extends Controller
             ->when($request->user(), fn ($query, $user) => $query->withExists([
                 'favorites as is_saved' => fn ($favorites) => $activeFavorites($favorites)->where('user_id', $user->id),
             ]))
-            ->orderBy('name')->paginate(12)->withQueryString();
+            ->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();
 
         $ratings = Review::query()->join('bookings', 'bookings.id', '=', 'reviews.booking_id')
             ->join('services', 'services.id', '=', 'bookings.service_id')
@@ -118,7 +118,7 @@ class CatalogController extends Controller
             ->when($filters['vehicle'] ?? null, fn ($query, $vehicle) => $query->where('service_type', 'guide')
                 ->whereHas('provider.resources', fn ($resources) => $resources->where('resource_type', 'vehicle')->where('status', 'active')
                     ->when(isset($filters['people']), fn ($rows) => $rows->where('capacity', '>=', $filters['people'])), $vehicle === 'yes' ? '>=' : '<', 1))
-            ->orderBy('name');
+            ->orderBy('name')->orderBy('services.id');
         if (isset($filters['rating'])) {
             $query->whereHas('publishedReviews')->withAvg('publishedReviews', 'rating');
         }

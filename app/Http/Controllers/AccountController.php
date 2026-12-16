@@ -29,14 +29,14 @@ class AccountController extends Controller
             'trips' => ['records' => $user->trips()->with(['items' => fn ($query) => $query
                 ->whereHas('destination')->with('destination.media')
                 ->orderBy('day_number')->orderBy('sort_order')->orderBy('id')->limit(1),
-            ])->latest()->paginate(12)],
+            ])->latest()->orderByDesc('id')->paginate(12)],
             'bookings' => ['records' => $bookings
                 ->when($request->input('state') === 'cancelled', fn ($rows) => $rows->where('status', 'cancelled'))
                 ->when($request->input('state') === 'upcoming', fn ($rows) => $rows->where('status', 'confirmed')->where('end_at', '>', now()))
                 ->when($request->input('state') === 'previous', fn ($rows) => $rows->where(fn ($query) => $query->where('status', 'completed')
-                    ->orWhere(fn ($past) => $past->where('status', 'confirmed')->where('end_at', '<=', now()))))->latest()->paginate(12)->withQueryString()],
+                    ->orWhere(fn ($past) => $past->where('status', 'confirmed')->where('end_at', '<=', now()))))->latest()->orderByDesc('id')->paginate(12)->withQueryString()],
             'favorites' => ['records' => $user->favorites()->where('is_active', true)->where('is_deleted', false)
-                ->with(['destination.media', 'service.media', 'service.destination.media', 'provider.media'])->latest()->paginate(12)],
+                ->with(['destination.media', 'service.media', 'service.destination.media', 'provider.media'])->latest()->orderByDesc('id')->paginate(12)],
             'transactions' => ['records' => $transactions->with('booking.parent')
                 ->whereIn('transaction_type', ['payment', 'refund', 'platform_advance'])
                 ->latest()->orderByDesc('id')->paginate(5)],
@@ -87,7 +87,12 @@ class AccountController extends Controller
         DB::transaction(function () use ($request, $field, $id) {
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             $favorite = $user->favorites()->firstOrNew([$field => $id]);
-            $favorite->forceFill(['is_active' => ! $favorite->exists || ! $favorite->is_active, 'is_deleted' => false])->save();
+            $saving = ! $favorite->exists || ! $favorite->is_active || $favorite->is_deleted;
+            // Favorites have no updated_at. A new save starts a new period in the list.
+            if ($saving) {
+                $favorite->created_at = now();
+            }
+            $favorite->forceFill(['is_active' => $saving, 'is_deleted' => false])->save();
         });
 
         return back()->with('message', 'Favorites updated.');

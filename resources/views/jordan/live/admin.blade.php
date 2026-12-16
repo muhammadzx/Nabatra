@@ -1,20 +1,68 @@
-@extends('jordan.live.workspace', ['heading'=>'Admin workspace','workspace'=>'admin','tabs'=>[
-    'overview'=>'Overview','users'=>'Users','applications'=>'Provider applications','providers'=>'Providers','categories'=>'Categories and commission',
-    'destinations'=>'Destinations','services'=>'Services','orders'=>'Booking orders','bookings'=>'Bookings','payments'=>'Payments','invoices'=>'Invoices',
-    'refunds'=>'Refunds','compensation'=>'Compensation','earnings'=>'Provider earnings','settlements'=>'Settlements','penalties'=>'Penalties',
-    'objections'=>'Financial objections','posts'=>'Post moderation','comments'=>'Comment moderation','reviews'=>'Review moderation','notifications'=>'Notifications',
-]])
-@if($tab==='overview')
+@php
+    $tabs = [
+    'overview'=>'Overview','users'=>'Tourists','applications'=>'Provider applications','providers'=>'Providers','categories'=>'Categories and commission',
+    'destinations'=>'Destinations','services'=>'Services','orders'=>'Booking orders','bookings'=>'Bookings','payments'=>'Financials','invoices'=>'Invoices',
+    'refunds'=>'Refunds & disputes','compensation'=>'Compensation','earnings'=>'Provider earnings','settlements'=>'Settlements','penalties'=>'Penalties',
+    'objections'=>'Financial objections','posts'=>'Community','comments'=>'Comment moderation','reviews'=>'Review moderation','notifications'=>'Notifications',
+];
+@endphp
+@extends('jordan.live.workspace', ['heading'=>'Admin workspace','workspace'=>'admin','tabs'=>$tabs])
+@push('head')
+    <link rel="stylesheet" href="{{ asset('jordan/admin-sidebar.css') }}?v={{ filemtime(public_path('jordan/admin-sidebar.css')) }}">
+@endpush
+@if(in_array($tab,['providers','applications'],true))
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-providers.css') }}?v={{ filemtime(public_path('jordan/admin-providers.css')) }}">
+    @endpush
+    @push('scripts')
+        <script defer src="{{ asset('jordan/admin-providers.js') }}?v={{ filemtime(public_path('jordan/admin-providers.js')) }}"></script>
+    @endpush
+@elseif($tab==='users')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-tourists.css') }}?v={{ filemtime(public_path('jordan/admin-tourists.css')) }}">
+    @endpush
     @push('scripts')
         <script defer src="{{ asset('jordan/vendor/chart.umd.js') }}"></script>
+        <script type="module" src="{{ asset('jordan/admin-tourists.js') }}?v={{ filemtime(public_path('jordan/admin-tourists.js')) }}"></script>
+    @endpush
+@elseif($tab==='overview')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-overview.css') }}?v={{ filemtime(public_path('jordan/admin-overview.css')) }}">
+    @endpush
+    @push('scripts')
+        <script defer src="{{ asset('jordan/vendor/chart.umd.js') }}"></script>
+        <script type="module" src="{{ asset('jordan/admin-overview.js') }}?v={{ filemtime(public_path('jordan/admin-overview.js')) }}"></script>
     @endpush
 @endif
 @push('scripts')
-    <script type="module" src="{{ asset('jordan/admin-api.js') }}"></script>
+    <script type="module" src="{{ asset('jordan/admin-api.js') }}?v={{ filemtime(public_path('jordan/admin-api.js')) }}"></script>
 @endpush
 @section('workspace')
+@php
+    $otherFilters = request()->only('q','status','sort','list','type');
+@endphp
+<div class="admin-title-row" dir="ltr">
+    <h1>{{ $tabs[$tab] }}</h1>
+    @if($tab==='users')
+        <a class="admin-export" href="{{ route('admin', ['tab'=>'users','export'=>'csv'] + $filters + request()->only('from','to')) }}" download>↓ Export data</a>
+    @endif
+    <form class="admin-period" method="get" action="{{ url()->current() }}" dir="ltr">
+    @foreach($otherFilters as $field=>$value)
+        <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+    @endforeach
+    <label>From<input type="datetime-local" required name="from" value="{{ request('from') }}"></label>
+    <label>To<input type="datetime-local" required name="to" value="{{ request('to') }}"></label>
+    <button class="btn" type="submit">Apply</button>
+    <a href="{{ route('admin',['tab'=>$tab,'reset_period'=>1] + $otherFilters) }}">Reset</a>
+    </form>
+</div>
+@if(in_array($tab,['providers','applications'],true))
+    @include('jordan.live.admin-providers')
+@elseif($tab==='users')
+    @include('jordan.live.admin-tourists')
+@else
 <div data-admin-api data-tab="{{ $tab }}" data-endpoint="{{ route('api.admin.overview') }}" data-csrf="{{ csrf_token() }}" class="stack">
-    <p data-admin-feedback role="status" hidden></p>
     <div data-admin-content class="stack">@include('jordan.live.admin-content')</div>
 </div>
+@endif
 @endsection

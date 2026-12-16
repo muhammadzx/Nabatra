@@ -60,6 +60,7 @@
             </tbody>
         </table>
         <p data-empty-units @if($records->isNotEmpty()) hidden @endif>{{ !$canAdd && !$guide ? 'Add a service with resource booking first.' : 'No resources to show.' }}</p>
+        <nav class="actions pagination pagination--centered" data-inventory-pages aria-label="Resource pages" hidden></nav>
     </section>
     <dialog class="provider-service-modal" aria-labelledby="unit-title">
         <div class="provider-service-modal__header">
@@ -115,9 +116,11 @@
     const filter = root.querySelector('[data-unit-filter]');
     const rows = [...root.querySelectorAll('tr[data-state]')];
     filter.onchange = () => {
-        rows.forEach(row => row.hidden = !!filter.value && row.dataset.state !== filter.value);
-        root.querySelector('[data-empty-units]').hidden = rows.some(row => !row.hidden);
+        const matches = rows.filter(row => !filter.value || row.dataset.state === filter.value);
+        paginateInventory(rows, matches);
+        root.querySelector('[data-empty-units]').hidden = matches.length > 0;
     };
+    filter.onchange();
     const form = root.querySelector('#unit-form');
     const modal = form.closest('dialog');
     const createUrl = form.action;

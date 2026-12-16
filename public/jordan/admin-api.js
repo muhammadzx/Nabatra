@@ -1,16 +1,23 @@
 // Progressive enhancement of the existing admin Blade workspace only.
+const periodForm = document.querySelector('.admin-period');
 const root = document.querySelector('[data-admin-api]');
 if (root) {
     const content = root.querySelector('[data-admin-content]');
-    const feedback = root.querySelector('[data-admin-feedback]');
+    let feedback, timer;
     const tab = root.dataset.tab;
     const base = new URL('./', root.dataset.endpoint);
     let busy = false;
     let generation = 0;
     const show = (message, failed = false) => {
+        clearTimeout(timer);
+        feedback?.remove();
+        if (!message) return;
+        feedback = document.createElement('p');
+        feedback.className = failed ? 'flash-toast flash-toast--error' : 'flash-toast';
+        feedback.setAttribute('role', failed ? 'alert' : 'status');
         feedback.textContent = message;
-        feedback.className = failed ? 'error-msg' : 'notice';
-        feedback.hidden = !message;
+        document.body.append(feedback);
+        timer = setTimeout(() => feedback.remove(), 4000);
     };
     async function request(path, options = {}) {
         const response = await fetch(new URL(path, base), {
@@ -29,6 +36,9 @@ if (root) {
     async function load(url = new URL(location.href), updateHistory = false) {
         const current = ++generation;
         const params = new URLSearchParams(url.search);
+        for (const key of ['from','to']) {
+            params.set(key, periodForm.elements[key].defaultValue);
+        }
         params.set('render', '1');
         const data = await request(`${tab}?${params}`);
         if (current !== generation) return;
@@ -37,16 +47,6 @@ if (root) {
                 const value = data.counts[metric.dataset.adminMetric];
                 if (value !== undefined) metric.textContent = value;
             });
-            const canvas = content.querySelector('[data-admin-chart]');
-            if (canvas) {
-                canvas.dataset.adminChart = JSON.stringify(data.counts);
-                const chart = window.Chart?.getChart(canvas);
-                if (chart) {
-                    chart.data.labels = Object.keys(data.counts);
-                    chart.data.datasets[0].data = Object.values(data.counts);
-                    chart.update();
-                }
-            }
         } else {
             if (typeof data.html !== 'string') throw new Error('Invalid dashboard response.');
             // Server-rendered Blade fragment: existing escaped markup, no client-side interpolation.
@@ -54,6 +54,21 @@ if (root) {
             document.dispatchEvent(new Event('admin:content-updated'));
         }
         if (updateHistory) history.pushState(null, '', url);
+        if (periodForm) {
+            const reset = new URL(periodForm.action);
+            reset.searchParams.set('reset_period', '1');
+            periodForm.querySelectorAll('input[type=hidden]').forEach(input => input.remove());
+            for (const key of ['q','status','sort']) {
+                if (!params.get(key)) continue;
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = key;
+                input.value = params.get(key);
+                periodForm.append(input);
+                reset.searchParams.set(key, input.value);
+            }
+            periodForm.querySelector('a').href = reset;
+        }
     }
     async function run(action) {
         if (busy) return;
@@ -121,5 +136,13 @@ if (root) {
         });
     });
     window.addEventListener('popstate', () => run(() => load()));
-    run(() => load());
+    // Lists are already server-rendered. Replacing them on startup discards early input.
+    if (tab === 'overview') run(() => load());
+}
+
+if (periodForm) {
+    const {from, to} = periodForm.elements;
+    const sync = () => { to.min = from.value; };
+    from.addEventListener('input', sync);
+    sync();
 }

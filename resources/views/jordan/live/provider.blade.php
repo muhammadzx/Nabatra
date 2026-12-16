@@ -3,6 +3,11 @@
     ...($profile->provider_type==='guide'?['coverage'=>'Guide coverage']:[]),'calendar'=>'Booking calendar','bookings'=>'Bookings',
     'reviews'=>'Reviews','wallet'=>'Wallet and settlements','notifications'=>'Notifications',
 ]])
+@if(in_array($tab, ['resources','services'], true))
+    @push('scripts')
+        <script src="{{ asset('jordan/inventory-pages.js') }}?v={{ filemtime(public_path('jordan/inventory-pages.js')) }}"></script>
+    @endpush
+@endif
 @section('workspace')
 @if($tab === 'overview')
     @php
@@ -118,7 +123,7 @@
                         <svg viewBox="0 0 24 24"><path d="M4 21V5l8-2 8 2v16M8 8h2m4 0h2M8 12h2m4 0h2m-7 9v-5h6v5"/></svg>
                     @endif
                 </span>
-                <div class="provider-profile__identity-copy"><strong>{{ $profile->business_name }}</strong><span>{{ $profile->category?->name ?? str($profile->provider_type)->headline() }} · {{ $profile->governorate }}</span><span class="provider-profile__verified">✓ {{ in_array($licenseState, ['approved','expiring'], true) ? 'Verified partner' : $licenseCopy[0] }}</span></div>
+                <div class="provider-profile__identity-copy"><strong>{{ $profile->business_name }}</strong><span>{{ $profile->category?->name ?? str($profile->provider_type)->headline() }} · {{ $profile->governorate }}</span><span class="provider-profile__verified" data-license-state="{{ $licenseState }}">{{ in_array($licenseState, ['approved','expiring'], true) ? '✓ Verified partner' : $licenseCopy[0] }}</span></div>
                 <input class="provider-profile__photo-input" id="provider-profile-photo" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp" form="provider-photo-form" data-profile-photo aria-label="Change profile photo">
                 <label class="provider-profile__photo-button" for="provider-profile-photo" data-profile-photo-label>Change photo</label>
                 @error('profile_photo')<small class="provider-profile__error provider-profile__photo-error">{{ $message }}</small>@enderror
@@ -274,6 +279,7 @@
                 </table>
                 <p class="provider-services__no-results" data-service-no-results hidden>No services match your search.</p>
             </div>
+            <nav class="actions pagination pagination--centered" data-inventory-pages aria-label="Service pages" hidden></nav>
         </section>
 
         <dialog class="service-confirm" aria-labelledby="service-confirm-title" aria-describedby="service-confirm-info">
@@ -555,13 +561,6 @@ if (serviceRows.length) {
     serviceRows.forEach((row, index) => { row.dataset.originalIndex = index; });
     const refreshServices = () => {
         const query = (search?.value || '').trim().toLocaleLowerCase();
-        let visible = 0;
-        serviceRows.forEach((row) => {
-            const matches = (activeFilter === 'all' || row.dataset.status === activeFilter)
-                && row.dataset.search.includes(query);
-            row.hidden = !matches;
-            if (matches) visible++;
-        });
         const mode = sort?.value || 'newest';
         serviceRows.sort((a, b) => mode === 'price-asc' ? Number(a.dataset.price) - Number(b.dataset.price)
             : mode === 'price-desc' ? Number(b.dataset.price) - Number(a.dataset.price)
@@ -569,8 +568,12 @@ if (serviceRows.length) {
             : Number(a.dataset.originalIndex) - Number(b.dataset.originalIndex));
         const body = document.querySelector('[data-service-rows]');
         serviceRows.forEach((row) => body.append(row));
-        if (noResults) noResults.hidden = visible !== 0;
+        const matches = serviceRows.filter(row => (activeFilter === 'all' || row.dataset.status === activeFilter)
+            && row.dataset.search.includes(query));
+        paginateInventory(serviceRows, matches);
+        if (noResults) noResults.hidden = matches.length > 0;
     };
+    refreshServices();
     search?.addEventListener('input', refreshServices);
     sort?.addEventListener('change', refreshServices);
     document.querySelectorAll('[data-service-filter]').forEach((button) => button.addEventListener('click', () => {

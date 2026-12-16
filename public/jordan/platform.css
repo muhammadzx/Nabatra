@@ -3815,6 +3815,8 @@ html:has(> .trip-planner-enhanced:not(.trip-planner-needs-room)) {
     inset: 0;
 }
 
+.pagination.pagination--centered[hidden], .inventory tr[data-state][hidden] { display:none !important; }
+.provider-services-page tr { scroll-margin-top:90px; }
 .pagination.pagination--centered {
     display: flex;
     flex-wrap: wrap;
@@ -4857,6 +4859,10 @@ html:has(> .trip-planner-enhanced:not(.trip-planner-needs-room)) {
     height: 100%;
 }
 
+dialog:not([open]) {
+    display: none !important;
+}
+
 .community-image-viewer {
     display: grid;
     width: min(900px, calc(100vw - 2rem));
@@ -5754,4 +5760,25 @@ button.community-post__icon-action:is(:hover, :focus-visible) {
     .site-header.tourism-header .brand span { display:none; }
     .site-header.tourism-header .tourism-header-actions > :is(a:not(.tourism-auth-link),.notification-bell) { width:27px; }
     .tourism-header-actions .tourism-auth-link { padding-inline:6px; }
+}
+
+.provider-profile__verified[data-license-state="pending"] { color: #e9b876; }
+.provider-profile__verified:is([data-license-state="expired"], [data-license-state="rejected"]) { color: #ec9182; }
+
+@media print {
+    body.inner.tourism-theme .platform .booking-order * {
+        color: #17201b !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+        border-color: #b4bcb5 !important;
+    }
+    .booking-order .btn { display: none !important; }
+    .booking-order .booking-order__booking { grid-template-columns: 1fr auto; }
+    .booking-order .booking-order__booking--priced { grid-template-columns: 1fr auto auto; }
+    .booking-order .table-scroll { overflow: visible; }
+    .booking-order table { width: 100%; min-width: 0; table-layout: fixed; }
+    .booking-order :is(th, td) { overflow-wrap: anywhere; white-space: normal; }
+    .booking-order :is(tr, .booking-order__booking) { break-inside: avoid; }
+    .booking-order h2 { break-after: avoid; }
 }

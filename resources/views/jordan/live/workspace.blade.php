@@ -21,7 +21,10 @@ $providerNavIcons = [
     'profile'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 ];
 @endphp
-<div class="dashboard{{ $workspace === 'account' ? ' account-dashboard' : '' }}{{ $accountOverview ? ' account-overview' : '' }}{{ $providerWorkspace ? ' provider-dashboard' : '' }}{{ $providerOverview ? ' provider-dashboard--overview' : '' }}">
+<div class="dashboard{{ $workspace === 'admin' ? ' admin-dashboard' : '' }}{{ $workspace === 'account' ? ' account-dashboard' : '' }}{{ $accountOverview ? ' account-overview' : '' }}{{ $providerWorkspace ? ' provider-dashboard' : '' }}{{ $providerOverview ? ' provider-dashboard--overview' : '' }}">
+    @if($workspace === 'admin')
+        @include('jordan.live.admin-sidebar')
+    @else
     <aside class="panel workspace-sidebar">
         @if($workspace === 'provider')
             <div class="provider-sidebar__identity">
@@ -41,8 +44,9 @@ $providerNavIcons = [
             @endforeach
         </nav>
     </aside>
+    @endif
     <div class="dash-main stack">
-        @unless($accountOverview || $providerOverview || $providerProfilePage || $providerServicesPage)
+        @unless($workspace === 'admin' || $accountOverview || $providerOverview || $providerProfilePage || $providerServicesPage)
         @include('jordan.live.banner', [
             'heading' => $tabs[$tab] ?? 'Account settings',
             'eyebrow' => $heading,

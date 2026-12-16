@@ -196,12 +196,13 @@ document.addEventListener('submit', async event => {
             const count = Number(toggle.dataset.replyCount) + 1;
             toggle.dataset.replyCount = String(count);
             toggle.disabled = false;
-            const expanded = toggle.getAttribute('aria-expanded') === 'true';
-            toggle.textContent = expanded ? 'Hide replies' : `Show ${count} ${count === 1 ? 'reply' : 'replies'}`;
             if (thread === repliesList) {
                 toggle.setAttribute('aria-expanded', 'true');
                 repliesList.hidden = false;
             }
+            toggle.textContent = repliesList.hidden
+                ? `Show ${count} ${count === 1 ? 'reply' : 'replies'}`
+                : 'Hide replies';
         }
         form.closest('.community-post').querySelectorAll('[data-comment-count]').forEach(count => {
             count.textContent = Number(count.textContent) + 1;

@@ -390,24 +390,3 @@ if (planner) {
     document.fonts.ready.then(fitPlanner);
     refresh();
 }
-
-const adminChart = document.querySelector('[data-admin-chart]');
-if (adminChart && window.Chart) {
-    window.Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--site-font').trim();
-    const counts = JSON.parse(adminChart.dataset.adminChart);
-    const colors = getComputedStyle(adminChart);
-    const textColor = colors.getPropertyValue('--theme-text').trim();
-    const borderColor = colors.getPropertyValue('--theme-border').trim();
-    const accent = colors.getPropertyValue('--theme-copper').trim();
-    new window.Chart(adminChart, {
-        type: 'bar',
-        data: { labels: Object.keys(counts), datasets: [{ data: Object.values(counts), backgroundColor: accent, maxBarThickness: 19, borderRadius: 4 }] },
-        options: {
-            indexAxis: 'y', maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } },
-            scales: {
-                x: { beginAtZero: true, ticks: { precision: 0, color: textColor }, grid: { color: borderColor } },
-                y: { ticks: { color: textColor }, grid: { display: false } },
-            },
-        },
-    });
-}

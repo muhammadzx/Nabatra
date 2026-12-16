@@ -1,11 +1,12 @@
 @if($tab==='overview')
-    <section class="panel"><h2>Marketplace activity</h2>
-        <div class="chart-canvas" style="height:225px"><canvas aria-hidden="true" data-admin-chart="{{ json_encode($counts) }}"></canvas></div>
-    </section>
+    @include('jordan.live.admin-overview')
 @elseif($tab==='notifications')
     @include('jordan.live.notifications')
 @elseif($tab!=='overview')
     <form class="panel filters-row" method="GET" action="{{ route('admin',$tab) }}">
+        @foreach(request()->only('from','to') as $field=>$value)
+            <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+        @endforeach
         <label>Search<input type="search" name="q" value="{{ request('q') }}"></label>
         <label>Status<input type="text" name="status" value="{{ request('status') }}"></label>
         <label>Sort<select name="sort"><option value="newest">Newest first</option><option value="oldest" @selected(request('sort')==='oldest')>Oldest first</option></select></label>
