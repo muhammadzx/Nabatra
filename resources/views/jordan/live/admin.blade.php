@@ -10,7 +10,14 @@
 @push('head')
     <link rel="stylesheet" href="{{ asset('jordan/admin-sidebar.css') }}?v={{ filemtime(public_path('jordan/admin-sidebar.css')) }}">
 @endpush
-@if(in_array($tab,['providers','applications'],true))
+@if($tab==='destinations')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-destinations.css') }}?v={{ filemtime(public_path('jordan/admin-destinations.css')) }}">
+    @endpush
+    @push('scripts')
+        <script type="module" src="{{ asset('jordan/admin-destinations.js') }}?v={{ filemtime(public_path('jordan/admin-destinations.js')) }}"></script>
+    @endpush
+@elseif(in_array($tab,['providers','applications'],true))
     @push('head')
         <link rel="stylesheet" href="{{ asset('jordan/admin-providers.css') }}?v={{ filemtime(public_path('jordan/admin-providers.css')) }}">
     @endpush

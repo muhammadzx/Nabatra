@@ -176,7 +176,7 @@ class AdminController extends Controller
             'applications' => [ProviderProfile::with('user')->whereIn('verification_status', ['pending', 'rejected', 'approved']), ['business_name', 'license_number'], 'verification_status'],
             'providers' => [ProviderProfile::with('user')->where('verification_status', 'approved'), ['business_name', 'governorate'], 'verification_status'],
             'categories' => [Category::where('is_deleted', false), ['name', 'type'], null],
-            'destinations' => [Destination::with('category')->where('is_deleted', false), ['name', 'governorate'], null],
+            'destinations' => [Destination::with(['category','media'])->withCount('services')->where('is_deleted', false), ['name', 'governorate'], null],
             'services' => [Service::with('provider'), ['name', 'service_type'], 'status'],
             'orders', 'invoices' => [Booking::where('record_type', 'order'), ['booking_number', 'invoice_number'], 'status'],
             'bookings' => [Booking::where('record_type', 'booking'), ['booking_number', 'service_name'], 'status'],
@@ -197,11 +197,14 @@ class AdminController extends Controller
                 }
             });
         }
+        if ($tab === 'destinations' && in_array($filters['status'] ?? null, ['active','inactive'], true)) {
+            $query->where('is_active', $filters['status'] === 'active');
+        }
         if ($status && ! empty($filters['status'])) {
             $query->where($status, $filters['status']);
         }
 
-        return ['tab' => $tab, 'records' => $scope($query)->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(15)->appends($request->except(['render', 'page'])),
+        return ['tab' => $tab, 'records' => $scope($query)->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate($tab === 'destinations' ? 6 : 15)->appends($request->except(['render', 'page'])),
             'categories' => $tab === 'destinations' ? Catalog::categories('destination')->get() : collect(),
         ];
     }

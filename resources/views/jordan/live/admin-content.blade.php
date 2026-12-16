@@ -1,5 +1,7 @@
 @if($tab==='overview')
     @include('jordan.live.admin-overview')
+@elseif($tab==='destinations')
+    @include('jordan.live.admin-destinations')
 @elseif($tab==='notifications')
     @include('jordan.live.notifications')
 @elseif($tab!=='overview')
