@@ -37,7 +37,6 @@
             <input name="q" type="search" aria-label="Search community" placeholder="Search community…" maxlength="150" value="{{ $filters['q'] ?? '' }}">
             <button class="btn secondary" type="submit">Search</button>
         </form>
-        <p class="notice" role="status" data-composer-notice hidden></p>
         <div class="stack" data-community-feed>
             @forelse($posts as $post)
                 @include('jordan.live.post')
@@ -82,6 +81,6 @@
 </dialog>
 @endsection
 @push('scripts')
-    <script type="module" src="{{ asset('jordan/community-comments.js') }}"></script>
-    @auth<script type="module" src="{{ asset('jordan/community-composer.js') }}"></script>@endauth
+    <script type="module" src="{{ asset('jordan/community-comments.js') }}?v={{ filemtime(public_path('jordan/community-comments.js')) }}"></script>
+    @auth<script type="module" src="{{ asset('jordan/community-composer.js') }}?v={{ filemtime(public_path('jordan/community-composer.js')) }}"></script>@endauth
 @endpush

@@ -3,22 +3,11 @@ const periodForm = document.querySelector('.admin-period');
 const root = document.querySelector('[data-admin-api]');
 if (root) {
     const content = root.querySelector('[data-admin-content]');
-    let feedback, timer;
     const tab = root.dataset.tab;
     const base = new URL('./', root.dataset.endpoint);
     let busy = false;
     let generation = 0;
-    const show = (message, failed = false) => {
-        clearTimeout(timer);
-        feedback?.remove();
-        if (!message) return;
-        feedback = document.createElement('p');
-        feedback.className = failed ? 'flash-toast flash-toast--error' : 'flash-toast';
-        feedback.setAttribute('role', failed ? 'alert' : 'status');
-        feedback.textContent = message;
-        document.body.append(feedback);
-        timer = setTimeout(() => feedback.remove(), 4000);
-    };
+    const show = window.siteToast;
     async function request(path, options = {}) {
         const response = await fetch(new URL(path, base), {
             credentials: 'same-origin', cache: 'no-store', ...options,
@@ -74,7 +63,6 @@ if (root) {
         if (busy) return;
         busy = true;
         root.setAttribute('aria-busy', 'true');
-        show('');
         try { await action(); } catch (error) { show(error.message, true); }
         finally { busy = false; root.removeAttribute('aria-busy'); }
     }

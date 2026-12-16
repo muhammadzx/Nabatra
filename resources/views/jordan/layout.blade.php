@@ -76,17 +76,35 @@
     </section>
 @endauth
 @yield('content')
-@php($adminError = request()->routeIs('admin') && $errors->any())
-@if(session('message') || $adminError)
-    <p @class(['flash-toast','flash-toast--error'=>$adminError]) role="{{ $adminError ? 'alert' : 'status' }}">{{ $adminError ? implode(' ', $errors->all()) : session('message') }}</p>
-    <script>
-        const flashNotice = document.currentScript.previousElementSibling;
-        window.setTimeout(() => {
-            flashNotice.classList.add('flash-toast--leaving');
-            window.setTimeout(() => flashNotice.remove(), 220);
-        }, 4000);
-    </script>
+@php($flashError = $errors->any())
+@php($flashMessage = $flashError ? implode(' ', $errors->all()) : (session('message') ?? ($failure ?? null)))
+@if($flashMessage)
+    <p data-site-flash @class(['flash-toast','flash-toast--error'=>$flashError || !empty($failure)]) role="{{ $flashError || !empty($failure) ? 'alert' : 'status' }}">{{ $flashMessage }}</p>
 @endif
+<script>
+    (() => {
+        let current = document.querySelector('[data-site-flash]');
+        let timer;
+        const dismiss = () => {
+            const notice = current;
+            notice.classList.add('flash-toast--leaving');
+            setTimeout(() => notice.remove(), 220);
+        };
+        if (current) timer = setTimeout(dismiss, 4000);
+        window.siteToast = (message, failed = false) => {
+            if (!message) return;
+            clearTimeout(timer);
+            current?.remove();
+            current = document.createElement('p');
+            current.textContent = message;
+            current.className = failed ? 'flash-toast flash-toast--error' : 'flash-toast';
+            current.setAttribute('role', failed ? 'alert' : 'status');
+            const host = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+            host.append(current);
+            timer = setTimeout(dismiss, 4000);
+        };
+    })();
+</script>
 <footer class="site-footer">
     <a class="brand" href="{{ route('home') }}">Jordan.</a>
     <div><a href="{{ route('destinations') }}">Destinations</a><a href="{{ route('marketplace') }}">Marketplace</a><a href="{{ route('planner') }}">Trip Planner</a><a href="{{ route('community') }}">Community</a></div>
@@ -125,6 +143,6 @@
 @if($showParticles)
     <script type="module" src="{{ asset('jordan/tourism-particles.js') }}"></script>
 @endif
-<script type="module" src="{{ asset('jordan/main.js') }}"></script>
+<script type="module" src="{{ asset('jordan/main.js') }}?v={{ filemtime(public_path('jordan/main.js')) }}"></script>
 </body>
 </html>

@@ -16,5 +16,5 @@
 </div>
 @endsection
 @push('scripts')
-    <script type="module" src="{{ asset('jordan/community-comments.js') }}"></script>
+    <script type="module" src="{{ asset('jordan/community-comments.js') }}?v={{ filemtime(public_path('jordan/community-comments.js')) }}"></script>
 @endpush

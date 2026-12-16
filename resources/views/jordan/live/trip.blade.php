@@ -55,7 +55,6 @@
         </nav>
 
         <div class="trip-workspace-content" id="trip-overview">
-            <p data-trip-feedback role="status" hidden></p>
             @foreach($plannedDays as $day => $plan)
                 <section class="trip-workspace-day" id="trip-day-{{ $day }}" data-trip-day="{{ $day }}" aria-labelledby="day-heading-{{ $day }}">
                     <div class="trip-workspace-day__heading">
@@ -145,6 +144,6 @@
 @endif
 @push('scripts')
     {{-- Match the import in trip-picker.js so the submit handler is registered once. --}}
-    <script type="module" src="{{ asset('jordan/trip-workspace.js') }}"></script>
+    <script type="module" src="{{ asset('jordan/trip-workspace.js') }}?v={{ filemtime(public_path('jordan/trip-workspace.js')) }}"></script>
 @endpush
 @endsection

@@ -30,7 +30,7 @@ async function updateCount(recent = false) {
             document.querySelector('[data-inbox-read]').disabled = !unread;
         }
     } catch (error) {
-        if (recent && error.name !== 'AbortError') list.textContent = 'Could not load notifications. Try again.';
+        if (recent && error.name !== 'AbortError') window.siteToast('Could not load notifications. Try again.', true);
     } finally {
         if (pending === request) pending = null;
     }

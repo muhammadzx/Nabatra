@@ -26,12 +26,8 @@ export function error(form,message) {
     if(node){node.hidden=false;node.textContent=message;}
 }
 export const metric = (label,value) => `<article class="panel"><span class="muted">${esc(label)}</span><strong class="metric">${esc(value)}</strong></article>`;
-let toastTimer;
 export function toast(message) {
-    const node=qs('#toast');
-    node.textContent=message;
-    clearTimeout(toastTimer);
-    toastTimer=setTimeout(()=>node.textContent='',4300);
+    window.siteToast(message);
 }
 export function modal(title,body) {
     const dialog=qs('#modal');

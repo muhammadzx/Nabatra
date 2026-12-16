@@ -10,7 +10,6 @@ const photoZone = form.querySelector('[data-photo-zone]');
 const previews = form.querySelector('[data-photo-preview]');
 const count = form.querySelector('[data-photo-count]');
 const addButton = form.querySelector('[data-add-photos]');
-const notice = document.querySelector('[data-composer-notice]');
 const photos = [];
 let busy = false;
 
@@ -115,8 +114,6 @@ form.addEventListener('submit', async event => {
     if (publish.disabled) return;
 
     for (const error of form.querySelectorAll('[data-field-error]')) showFieldError(error.dataset.fieldError);
-    const status = form.querySelector('[data-compose-error]');
-    status.hidden = true;
     const data = new FormData(form);
     for (const { file } of photos) data.append('images[]', file);
     setBusy(true);
@@ -139,14 +136,9 @@ form.addEventListener('submit', async event => {
         renderPhotos();
         dialog.close();
         if (result.html) prependCommunityPost(result.html);
-        else {
-            notice.textContent = result.message;
-            notice.hidden = false;
-        }
+        window.siteToast(result.message || 'Published.');
     } catch (error) {
-        status.textContent = error instanceof SyntaxError ? 'Could not publish. Please try again.' : error.message;
-        status.hidden = false;
-        status.scrollIntoView({ block: 'nearest' });
+        window.siteToast(error instanceof SyntaxError ? 'Could not publish. Please try again.' : error.message, true);
     } finally {
         setBusy(false);
         firstError?.focus();

@@ -51,7 +51,6 @@
                 </button>
                 <span class="community-compose__error" id="compose-photo-error" data-field-error="images" hidden></span>
             </div>
-            <p class="community-compose__error" data-compose-error role="alert" hidden></p>
         </div>
         <footer class="community-compose__footer">
             <button class="btn secondary" type="button" data-close-composer>Cancel</button>

@@ -28,7 +28,6 @@
         <button type="button" class="btn secondary" data-trip-region-close aria-label="Close details">×</button>
     </div>
     <p>Day {{ $day }} · {{ $placeNames }}</p>
-    <p data-trip-region-feedback role="status" hidden></p>
     @if($editable)
         <div class="actions trip-region-dialog__actions">
             <button type="button" class="btn" data-trip-picker-day="{{ $day }}" data-picker-governorate="{{ $governorate }}" data-picker-start-tab="services">+ Add service</button>

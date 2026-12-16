@@ -14,7 +14,6 @@ const serviceForm = optionsPanel.querySelector('form');
 const fields = serviceForm.elements;
 const nights = find('[data-picker-nights]');
 const status = find('[data-picker-options-status]');
-const saveError = find('[data-picker-save-error]');
 const options = find('[data-picker-options]');
 const timeSearch = find('[data-picker-time-search]');
 const period = find('[data-picker-period]');
@@ -200,7 +199,10 @@ async function loadOptions() {
             Number(right.available) - Number(left.available) || left.time.localeCompare(right.time) || left.total - right.total);
         renderOptions();
     } catch (error) {
-        if (!signal.aborted) status.textContent = 'Availability could not be loaded. Go back and try again.';
+        if (!signal.aborted) {
+            status.textContent = '';
+            window.siteToast('Availability could not be loaded. Go back and try again.', true);
+        }
     }
 }
 
@@ -222,7 +224,6 @@ document.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     day.value = link.dataset.tripPickerDay;
-    find('[data-trip-picker-feedback]').hidden = true;
     destination = link.dataset.pickerDestination || '';
     placeName = link.dataset.pickerPlaceName || '';
     governorate = link.dataset.pickerGovernorate || '';
@@ -248,7 +249,6 @@ picker.querySelectorAll('[data-picker-service]').forEach(button => button.addEve
     serviceForm.action = replacementAction || picker.dataset.action;
     fields.service_id.value = button.dataset.pickerService;
     find('[data-picker-service-days]').hidden = Boolean(governorate);
-    saveError.hidden = true;
     fields.notes.value = replacementNotes;
     fields.quantity.value = '1';
     nights.hidden = currentService.night !== '1';
@@ -272,7 +272,6 @@ daySearch.addEventListener('input', filterDays);
 dateButtons.forEach(button => button.addEventListener('click', () => {
     if (button.dataset.pickerDate === day.value) return;
     day.value = button.dataset.pickerDate;
-    saveError.hidden = true;
     updateDay();
 }));
 for (const [field, event] of [[timeSearch, 'input'], [period, 'change']]) {
@@ -291,7 +290,6 @@ serviceForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled || !selectedOption?.available) return;
     submit.disabled = true;
-    saveError.hidden = true;
     try {
         const response = await fetch(serviceForm.action, {
             method: 'POST', body: new FormData(serviceForm), headers: {Accept: 'application/json'},
@@ -301,12 +299,10 @@ serviceForm.addEventListener('submit', async event => {
             await refreshTrip(result.redirect, replacementAction ? 'Service updated.' : 'Service added.');
             return;
         }
-        saveError.textContent = Object.values(result.errors || {})[0]?.[0] || 'The service could not be saved.';
-        saveError.hidden = false;
+        window.siteToast(Object.values(result.errors || {})[0]?.[0] || 'The service could not be saved.', true);
         loadOptions();
     } catch (error) {
-        saveError.textContent = 'The service could not be saved. Check your connection and try again.';
-        saveError.hidden = false;
+        window.siteToast('The service could not be saved. Check your connection and try again.', true);
         submit.disabled = false;
     }
 });

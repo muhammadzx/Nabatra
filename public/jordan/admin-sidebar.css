@@ -76,5 +76,3 @@
     .admin-dashboard .admin-period label {width:100%;justify-content:space-between}
     .admin-dashboard .admin-period input[type=datetime-local] {width:calc(100% - 44px)}
 }
-
-.flash-toast.flash-toast--error { background:#492923; color:#ffe0d7; border-color:#af6856; }

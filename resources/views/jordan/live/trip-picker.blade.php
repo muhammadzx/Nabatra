@@ -10,7 +10,6 @@
         <h2 id="trip-picker-title">Add to trip</h2>
         <button type="button" class="btn secondary" data-picker-close aria-label="Close">×</button>
     </div>
-    <p data-trip-picker-feedback role="alert" hidden></p>
     <label class="trip-picker__day" data-picker-day-label>Trip day
         <select data-picker-day>
             @for($day = 1; $day <= $days; $day++)
@@ -113,7 +112,6 @@
                 </label>
             </div>
             <p data-picker-options-status role="status"></p>
-            <p data-picker-save-error role="alert" class="error-msg" hidden></p>
             <div data-picker-options class="trip-picker__options" aria-label="Available times and resources"></div>
             <button type="button" class="btn secondary trip-availability__more" data-picker-more hidden>Show more times</button>
             <label>Notes<input name="notes" maxlength="500"></label>

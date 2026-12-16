@@ -16,13 +16,7 @@ function showView(view) {
 }
 
 function feedback(message, failed = false) {
-    const notice = document.querySelector('#trip-picker[open] [data-trip-picker-feedback]')
-        || workspace.querySelector('[data-trip-region][open] [data-trip-region-feedback]')
-        || workspace.querySelector('[data-trip-feedback]');
-    notice.textContent = message;
-    notice.className = failed ? 'error-msg' : 'notice';
-    notice.setAttribute('role', failed ? 'alert' : 'status');
-    notice.hidden = false;
+    window.siteToast(message, failed);
 }
 
 export async function refreshTrip(url, message, renderedPage) {

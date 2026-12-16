@@ -14,7 +14,6 @@
             </div>
         @endif
         @if($failure)
-            <p role="alert" class="error-msg">{{ $failure }}</p>
             @if($trip)<a class="btn secondary" href="{{ route('planner',$trip) }}">Edit the preserved itinerary</a>@endif
             @if($alternatives->isNotEmpty())<h3>Similar experiences</h3>
                 <ul>@foreach($alternatives as $alternative)<li><a class="text-link" href="{{ route('marketplace',$alternative->id) }}">{{ $alternative->name }}</a></li>@endforeach</ul>

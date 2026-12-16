@@ -362,14 +362,12 @@ if (planner) {
         if (showSaved) page.querySelector('#planner-saved h2').focus();
     });
     const saved = page.querySelector('#planner-saved');
-    const savedError = saved.querySelector('[data-saved-trips-error]');
     saved.addEventListener('click', async event => {
         const link = event.target.closest('[data-saved-trips-link]');
         if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         if (saved.hasAttribute('aria-busy')) return;
         saved.setAttribute('aria-busy', 'true');
-        savedError.hidden = true;
         try {
             const response = await fetch(link.href);
             if (!response.ok) throw new Error('Saved trips request failed');
@@ -381,7 +379,7 @@ if (planner) {
             history.replaceState(history.state, '', response.url);
             (nextPage.querySelector('[data-saved-trips-status]') || saved.querySelector('h2')).focus();
         } catch {
-            savedError.hidden = false;
+            window.siteToast('Could not load your trips. Try again.', true);
         } finally {
             saved.removeAttribute('aria-busy');
         }

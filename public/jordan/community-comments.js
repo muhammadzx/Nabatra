@@ -94,16 +94,15 @@ document.addEventListener('click', async event => {
     const copy = event.target.closest('[data-copy-post]');
     if (copy) {
         const panel = copy.closest('.community-share');
-        const status = panel.querySelector('[role="status"]');
         const link = panel.querySelector('[data-share-link]');
         try {
             await navigator.clipboard.writeText(link.value);
-            status.textContent = 'Link copied.';
+            window.siteToast('Link copied.');
         } catch {
             link.hidden = false;
             link.focus();
             link.select();
-            status.textContent = 'Link selected. Copy it to share.';
+            window.siteToast('Link selected. Copy it to share.');
         }
         return;
     }
@@ -144,11 +143,9 @@ document.addEventListener('submit', async event => {
 
     const button = form.querySelector('button[type="submit"]');
     if (button.disabled) return;
-    const error = form.querySelector('[role="alert"]');
     const data = new FormData(form);
     const reply = replies.get(form);
     button.disabled = true;
-    error.hidden = true;
 
     try {
         const response = await fetch(reply?.url ?? form.action, {
@@ -212,8 +209,7 @@ document.addEventListener('submit', async event => {
         thread.lastElementChild.focus({ preventScroll: true });
         thread.lastElementChild.scrollIntoView({ block: 'nearest' });
     } catch (failure) {
-        error.textContent = failure instanceof SyntaxError ? 'Could not complete this action. Please try again.' : failure.message;
-        error.hidden = false;
+        window.siteToast(failure instanceof SyntaxError ? 'Could not complete this action. Please try again.' : failure.message, true);
     } finally {
         button.disabled = false;
     }

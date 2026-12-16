@@ -71,7 +71,6 @@
     </div>
 </form></section>
 <aside class="panel trip-planner-saved" id="planner-saved"><h2 tabindex="-1">Your trips</h2>
-    <p data-saved-trips-error role="alert" hidden>Could not load your trips. Try again.</p>
     <div class="trip-planner-saved__page" data-saved-trips-page>
         <div class="trip-planner-saved__list">
             @if($trips->isEmpty())

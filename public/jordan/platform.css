@@ -5782,3 +5782,5 @@ button.community-post__icon-action:is(:hover, :focus-visible) {
     .booking-order :is(tr, .booking-order__booking) { break-inside: avoid; }
     .booking-order h2 { break-after: avoid; }
 }
+
+.flash-toast.flash-toast--error { background:#492923; color:#ffe0d7; border-color:#af6856; }
