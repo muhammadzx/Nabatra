@@ -15,19 +15,34 @@
     <div class="ad-dest__grid">
         @forelse($records as $row)
             <article class="ad-dest__card">
-                <img src="{{ asset($row->media->first()?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="" loading="lazy" width="480" height="270">
+                <img src="{{ asset(($row->media->firstWhere('is_primary', true) ?? $row->media->first())?->image_path ?? 'jordan/assets/terrain.webp') }}" alt="" loading="lazy" width="480" height="270">
                 <div class="ad-dest__body">
-                    <h2>{{ $row->name }}</h2>
-                    <p>{{ $row->governorate }}, Jordan</p>
-                    <div class="ad-dest__line">
-                        <span @class(['ad-dest__active'=>$row->is_active])>{{ $row->is_active ? 'Active' : 'Inactive' }}</span>
-                        <span>{{ number_format($row->services_count) }} {{ Str::plural('service',$row->services_count) }}</span>
+                    <div class="ad-dest__info">
+                        <h2>{{ $row->name }}</h2>
+                        <strong class="ad-dest__price" aria-label="Entry fee">
+                            {{ $row->entry_fee === null ? '—' : number_format($row->entry_fee, 3).' JOD' }}
+                        </strong>
+                        <div class="ad-dest__location">
+                            <span>{{ $row->governorate }}, Jordan</span>
+                            <span @class(['ad-dest__active'=>$row->is_active])>{{ $row->is_active ? 'Active' : 'Inactive' }}</span>
+                        </div>
+                        <span class="ad-dest__quantity">{{ number_format($row->services_count) }} {{ Str::plural('service',$row->services_count) }}</span>
                     </div>
                     <div class="ad-dest__actions">
-                        <button type="button" data-destination-open="destination-{{ $row->id }}">Edit destination</button>
                         @if($row->is_active)
-                            <a href="{{ route('destinations',$row) }}" aria-label="View {{ $row->name }}">View ↗</a>
+                            <a href="{{ route('destinations',$row) }}" aria-label="View {{ $row->name }}" title="View destination">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                            </a>
                         @endif
+                        <button type="button" data-destination-open="destination-{{ $row->id }}" aria-label="Edit {{ $row->name }}" title="Edit destination">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15Z"/></svg>
+                        </button>
+                        <form method="post" action="{{ route('admin.save',['archivedestination',$row->id]) }}" data-destination-delete="{{ $row->name }}">
+                            @csrf
+                            <button type="submit" aria-label="Delete {{ $row->name }}" title="Delete destination">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+                            </button>
+                        </form>
                     </div>
                 </div>
             </article>

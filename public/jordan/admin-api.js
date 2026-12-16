@@ -47,7 +47,7 @@ if (root) {
             const reset = new URL(periodForm.action);
             reset.searchParams.set('reset_period', '1');
             periodForm.querySelectorAll('input[type=hidden]').forEach(input => input.remove());
-            for (const key of ['q','status','sort']) {
+            for (const key of ['q','status','sort','type','destination','group','provider','rating','listing']) {
                 if (!params.get(key)) continue;
                 const input = document.createElement('input');
                 input.type = 'hidden';
@@ -66,6 +66,23 @@ if (root) {
         try { await action(); } catch (error) { show(error.message, true); }
         finally { busy = false; root.removeAttribute('aria-busy'); }
     }
+    root.addEventListener('submit', async event => {
+        const form = event.target.closest('form[data-moderation-confirm]');
+        if (!form || form.hasAttribute('data-confirmed')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const review = form.dataset.moderationConfirm === 'review';
+        const action = review ? 'Hide review' : 'Remove post';
+        const message = review ? 'This review will be hidden from the public listing.' : 'This post will be hidden from the community.';
+        const confirmed = await window.confirmAction(action + '?', message, action);
+        if (!confirmed || !form.isConnected) return;
+        form.setAttribute('data-confirmed', '');
+        try {
+            form.requestSubmit();
+        } finally {
+            form.removeAttribute('data-confirmed');
+        }
+    }, true);
     root.addEventListener('submit', event => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement)) return;
@@ -93,7 +110,25 @@ if (root) {
             } finally { buttons.forEach(button => button.disabled = false); }
         });
     });
+    window.addEventListener('resize', () => root.querySelector('.as-menu:popover-open')?.hidePopover());
+    window.addEventListener('scroll', () => root.querySelector('.as-menu:popover-open')?.hidePopover());
     root.addEventListener('click', event => {
+        const trigger = event.target.closest('.as-trigger');
+        if (trigger) {
+            const menu = trigger.popoverTargetElement;
+            if (!menu.matches(':popover-open')) {
+                event.preventDefault();
+                menu.showPopover();
+                const anchor = trigger.getBoundingClientRect();
+                const box = menu.getBoundingClientRect();
+                const left = Math.max(8, Math.min(anchor.right - box.width, document.documentElement.clientWidth - box.width - 8));
+                const below = anchor.bottom + 6;
+                const top = below + box.height <= innerHeight - 8 ? below : Math.max(8, anchor.top - box.height - 6);
+                menu.style.left = left + 'px';
+                menu.style.top = top + 'px';
+            }
+            return;
+        }
         const anchor = event.target.closest('a');
         if (!anchor || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const url = new URL(anchor.href);

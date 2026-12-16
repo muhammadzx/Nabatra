@@ -123,7 +123,7 @@ class CommunityController extends Controller
                 'parent_id' => $parent?->id, 'provider_id' => $company?->id, 'destination_id' => $place?->id,
                 'title' => $parent ? null : ($data['title'] ?? null),
                 'content' => $data['content'], 'post_type' => $parent ? 'discussion' : $data['post_type'],
-                'status' => $company ? 'pending' : 'published',
+                'status' => 'published',
             ]);
             foreach ($request->file('images', []) as $index => $file) {
                 $path = DatabaseUploads::store($file, 'community');
@@ -148,10 +148,6 @@ class CommunityController extends Controller
         }
 
         if ($request->expectsJson()) {
-            if ($company) {
-                return response()->json(['message' => 'Your promotion is awaiting moderation.'], 201);
-            }
-
             $published = $this->publishedPosts()->findOrFail($post->id);
 
             return response()->json([
@@ -160,8 +156,7 @@ class CommunityController extends Controller
             ], 201);
         }
 
-        return $company ? redirect()->route('community')->with('message', 'Your promotion is awaiting moderation.')
-            : redirect()->route('community', $parent?->parent_id ?: ($parent?->id ?: $post->id));
+        return redirect()->route('community', $parent?->parent_id ?: ($parent?->id ?: $post->id));
     }
 
     public function react(Request $request, Post $post)

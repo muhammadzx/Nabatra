@@ -33,7 +33,7 @@ export function communityPage(detail) {
     <div class="tabs" aria-label="Filter conversations">${[['','All'],...types,['promotional','Promotions']].map(([key,label])=>button(label,'community-filter',key,filter===key?'primary':'secondary')).join('')}</div>
     ${posts.map(row=>postNode(row)).join('')||empty('No conversations match this filter.')}</div>
     <aside class="panel stack"><h2>Explore by destination</h2>${state.destinations.filter(row=>row.is_active).slice(0,6).map(row=>`<a class="text-link" href="/destinations/${esc(row.id)}">${esc(row.name)}</a>`).join('')}
-    <hr><h3>Posting guidelines</h3><p>Share firsthand travel tips and keep replies focused on the experience. Verified businesses and guides can submit promotions for review.</p>${link('Explore experiences','/marketplace')}</aside></div>`;
+    <hr><h3>Posting guidelines</h3><p>Share firsthand travel tips and keep replies focused on the experience. Verified businesses and guides can publish promotions.</p>${link('Explore experiences','/marketplace')}</aside></div>`;
 }
 export function communityAction(action,key,refresh) {
     if(action==='community-filter'){filter=key;refresh();return;}
@@ -59,10 +59,10 @@ export function communityForm(form,refresh) {
     if(promo&&!company) return error(form,'A verified provider is required.');
     const post={id:id(),user_id:actor(),author:promo?company.business_name:displayName(),post_type:parent?'discussion':data.post_type,
         parent_id:parent?.id||null,provider_id:promo?company.id:null,destination_id:data.destination_id||null,
-        content:data.content.trim(),status:promo?'pending':'published',created_at:timestamp()};
+        content:data.content.trim(),status:'published',created_at:timestamp()};
     state.posts.unshift(post);
     for(const [index,name] of ['hero.webp','rum.webp','sea.webp'].entries()) if(data['image-'+name]) {
         state.media.push({id:id(),post_id:post.id,image_path:name,sort_order:index,is_primary:index===0,created_at:timestamp()});
     }
-    save();if(parent)closeModal();refresh();toast(promo?'Promotion submitted for moderation.':'Published.');
+    save();if(parent)closeModal();refresh();toast('Published.');
 }

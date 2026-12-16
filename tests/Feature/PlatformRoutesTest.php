@@ -466,6 +466,13 @@ class PlatformRoutesTest extends TestCase
         $this->post('/admin/manage/applications/'.$profile->id,['verification_status'=>'rejected','rejection_reason'=>'Incomplete license'])->assertSessionHasNoErrors();
         $this->get('/admin/providers?q=LIC-TEST')->assertSeeText('Incomplete license');
         $profile->update(['verification_status'=>'approved','rejection_reason'=>null]);
+        $this->actingAs($tourist)->postJson('/community', [
+            'post_type'=>'promotional','title'=>'Camp offer','content'=>'A promotion published immediately.',
+        ])->assertCreated()->assertJsonPath('message','Post published.');
+        $promotion = $tourist->posts()->where('title','Camp offer')->firstOrFail();
+        $this->assertSame('published', $promotion->status);
+        $this->actingAs($admin)->postJson('/api/admin/manage/posts/'.$promotion->id, ['status'=>'hidden'])->assertOk();
+        $this->assertSame('hidden',$promotion->refresh()->status);
         $this->actingAs($tourist)->get('/provider/services')->assertOk()->assertSee('Add service');
         $category = \App\Models\Category::where('type','service')->where('name','Activity')->firstOrFail();
         \Illuminate\Support\Facades\Storage::fake('public');
@@ -484,6 +491,11 @@ class PlatformRoutesTest extends TestCase
         $this->actingAs($admin);
         foreach (['overview','users','applications','providers','categories','destinations','services','orders','bookings','invoices','payments','refunds',
             'compensation','earnings','settlements','penalties','posts','comments','reviews','notifications'] as $tab) {
+            if ($tab === 'orders') {
+                $this->get('/admin/orders')->assertRedirectContains(route('admin',['tab'=>'bookings','listing'=>'orders']));
+                $this->get('/admin/bookings?listing=orders')->assertOk()->assertSeeText('Booking orders');
+                continue;
+            }
             $this->get('/admin/'.$tab)->assertOk();
         }
     }
@@ -594,6 +606,17 @@ class PlatformRoutesTest extends TestCase
         $this->get('/admin/users')->assertSee(today()->format('Y-m-d').'T23:59');
         $this->getJson('/api/admin/users'.$range)->assertOk();
         $this->getJson('/admin/users?from=2025-01-03T10:00&to=2025-01-02T10:15')->assertUnprocessable();
+    }
+
+    public function test_admin_can_archive_a_destination_without_removing_its_record(): void
+    {
+        $destination = Destination::where('name', 'Petra')->firstOrFail();
+        $destination->update(['created_at'=>now()]);
+        $this->actingAs($this->admin())->get('/admin/destinations?q=Petra')->assertOk()
+            ->assertSee('aria-label="Delete Petra"', false);
+        $this->postJson('/api/admin/manage/archivedestination/'.$destination->id)->assertOk();
+        $this->assertDatabaseHas('destinations', ['id'=>$destination->id,'is_deleted'=>true]);
+        $this->get('/admin/destinations?q=Petra')->assertOk()->assertDontSee('aria-label="Delete Petra"', false);
     }
 
     private function tripData(): array

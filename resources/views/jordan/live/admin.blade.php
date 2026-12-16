@@ -3,14 +3,33 @@
     'overview'=>'Overview','users'=>'Tourists','applications'=>'Provider applications','providers'=>'Providers','categories'=>'Categories and commission',
     'destinations'=>'Destinations','services'=>'Services','orders'=>'Booking orders','bookings'=>'Bookings','payments'=>'Financials','invoices'=>'Invoices',
     'refunds'=>'Refunds & disputes','compensation'=>'Compensation','earnings'=>'Provider earnings','settlements'=>'Settlements','penalties'=>'Penalties',
-    'objections'=>'Financial objections','posts'=>'Community','comments'=>'Comment moderation','reviews'=>'Review moderation','notifications'=>'Notifications',
+    'objections'=>'Refunds & disputes','posts'=>'Community management','comments'=>'Comment moderation','reviews'=>'Reviews','notifications'=>'Notifications',
 ];
 @endphp
 @extends('jordan.live.workspace', ['heading'=>'Admin workspace','workspace'=>'admin','tabs'=>$tabs])
 @push('head')
     <link rel="stylesheet" href="{{ asset('jordan/admin-sidebar.css') }}?v={{ filemtime(public_path('jordan/admin-sidebar.css')) }}">
 @endpush
-@if($tab==='destinations')
+@if(in_array($tab,['refunds','objections'],true))
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-community.css') }}?v={{ filemtime(public_path('jordan/admin-community.css')) }}">
+    @endpush
+    @push('scripts')
+        <script type="module" src="{{ asset('jordan/admin-disputes.js') }}?v={{ filemtime(public_path('jordan/admin-disputes.js')) }}"></script>
+    @endpush
+@elseif($tab==='payments')
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-community.css') }}?v={{ filemtime(public_path('jordan/admin-community.css')) }}">
+    @endpush
+    @push('scripts')
+        <script defer src="{{ asset('jordan/vendor/chart.umd.js') }}"></script>
+        <script type="module" src="{{ asset('jordan/admin-financials.js') }}?v={{ filemtime(public_path('jordan/admin-financials.js')) }}"></script>
+    @endpush
+@elseif(in_array($tab,['posts','services','bookings','reviews'],true))
+    @push('head')
+        <link rel="stylesheet" href="{{ asset('jordan/admin-community.css') }}?v={{ filemtime(public_path('jordan/admin-community.css')) }}">
+    @endpush
+@elseif($tab==='destinations')
     @push('head')
         <link rel="stylesheet" href="{{ asset('jordan/admin-destinations.css') }}?v={{ filemtime(public_path('jordan/admin-destinations.css')) }}">
     @endpush
@@ -46,7 +65,7 @@
 @endpush
 @section('workspace')
 @php
-    $otherFilters = request()->only('q','status','sort','list','type');
+    $otherFilters = request()->only('q','status','sort','list','type','destination','group','section','provider','rating','listing');
 @endphp
 <div class="admin-title-row" dir="ltr">
     <h1>{{ $tabs[$tab] }}</h1>
@@ -63,7 +82,11 @@
     <a href="{{ route('admin',['tab'=>$tab,'reset_period'=>1] + $otherFilters) }}">Reset</a>
     </form>
 </div>
-@if(in_array($tab,['providers','applications'],true))
+@if(in_array($tab,['refunds','objections'],true))
+    @include('jordan.live.admin-disputes')
+@elseif($tab==='payments')
+    @include('jordan.live.admin-financials')
+@elseif(in_array($tab,['providers','applications'],true))
     @include('jordan.live.admin-providers')
 @elseif($tab==='users')
     @include('jordan.live.admin-tourists')
