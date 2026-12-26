@@ -27,7 +27,7 @@
     </section>
 </div><aside class="panel stack">
     <h2>Book this experience</h2><p><strong>JOD {{ $service->price }}</strong> / {{ $service->pricing_type }}</p>
-    <form method="GET" class="stack" action="{{ route('checkout.preview') }}">
+    <form method="GET" class="stack service-booking-form" action="{{ route('checkout.preview') }}">
         <input type="hidden" name="service_id" value="{{ $service->id }}">
         @if(request('replacement'))<input type="hidden" name="replacement_for_id" value="{{ request('replacement') }}">@endif
         <label>Date and time in Jordan<input type="datetime-local" required name="start_at" value="{{ request('date') ? request('date').'T'.($service->pricing_type === 'night' ? '15:00' : ($service->booking_type === 'full_day' ? '08:00' : '12:00')) : '' }}"></label>

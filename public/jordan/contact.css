@@ -20,3 +20,23 @@
 .contact-success>span {display:inline-grid;place-items:center;width:55px;height:55px;border-radius:50%;background:#344c3b;color:#b6dbaf;font-size:25px;margin-bottom:12px}
 @media(max-width:700px){.contact-grid{grid-template-columns:1fr}.contact-page{padding-inline:8px}}
 
+/* Keep the support form fields independent of the generic platform form grid. */
+.platform .contact-form {
+    grid-template-columns: minmax(0,1fr);
+    align-items: start;
+}
+.platform .contact-form > * { min-width: 0; }
+.platform .contact-field { min-width: 0; align-content: start; }
+.platform .contact-field :is(input,textarea) { box-sizing: border-box; }
+.contact-field :is(label,.contact-error) { overflow-wrap: anywhere; }
+.platform .contact-form > button { width: 100%; }
+.contact-success > div { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+@media(max-width: 900px) {
+    .contact-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 480px) {
+    .platform .contact-page { padding: 12px 0 24px; }
+    .contact-heading { margin-bottom: 16px; }
+    .contact-card:not(.contact-help), .contact-help > div { padding: 14px; }
+    .platform .contact-heading h1 { font-size: 30px; }
+}
