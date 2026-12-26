@@ -5889,3 +5889,39 @@ body .workspace-drawer #workspace-navigation {
     body .site-footer a { overflow-wrap: anywhere; }
     body .site-header.tourism-header nav { max-width: calc(100vw - 24px); max-height: calc(100dvh - 80px); overflow: auto; }
 }
+/* Shared content constraints keep intrinsic sizes inside their grid tracks. */
+.platform :is(.grid,.stack,.fields,.filters-row,.table-scroll) {
+    min-width: 0;
+    max-width: 100%;
+}
+.platform :is(.grid,.stack) > * { min-width: 0; }
+.platform .table-scroll { width: 100%; overscroll-behavior-x: contain; }
+.platform .data-table td { overflow-wrap: anywhere; }
+.platform .data-table td :is(a,button) { white-space: normal; }
+.platform :is(.fields,.filters-row) > label { min-width: 0; max-width: 100%; }
+.platform .pagination.pagination--centered { min-width: 0; }
+.platform :is(.ao-plot,.ta-plot,.af-chart) {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+}
+.platform :is(.ao-plot,.ta-plot,.af-chart) > canvas { max-width: 100%; }
+body:has(dialog[open]) { overscroll-behavior: none; }
+html:has(dialog[open]) { overflow: hidden; }
+body dialog:not(.workspace-drawer):not(.community-image-viewer) {
+    box-sizing: border-box;
+    max-width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+}
+@media (max-width: 540px) {
+    .platform .pagination.pagination--centered { gap: 6px; }
+    .platform .pagination--centered .btn { min-height: 40px; padding: 6px 9px; }
+    .platform .pagination--centered .pagination__number { min-width: 36px; }
+    .platform :is(.fields,.filters-row) > label { flex-basis: 100%; }
+    .platform .data-table :is(th,td) { padding: 8px; }
+    .platform .data-table td { white-space: normal; }
+}
+@media print {
+    .platform .table-scroll { overflow: visible; }
+}
