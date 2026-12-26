@@ -3,7 +3,7 @@
     'overview'=>'Overview','users'=>'Tourists','applications'=>'Provider applications','providers'=>'Providers','categories'=>'Categories and commission',
     'destinations'=>'Destinations','services'=>'Services','orders'=>'Booking orders','bookings'=>'Bookings','payments'=>'Financials','invoices'=>'Invoices',
     'refunds'=>'Refunds & disputes','compensation'=>'Compensation','earnings'=>'Provider earnings','settlements'=>'Settlements','penalties'=>'Penalties',
-    'objections'=>'Refunds & disputes','posts'=>'Community management','comments'=>'Comment moderation','reviews'=>'Reviews','notifications'=>'Notifications',
+    'objections'=>'Refunds & disputes','posts'=>'Community management','comments'=>'Comment moderation','reviews'=>'Reviews','notifications'=>'Notifications','contact'=>'Contact messages',
 ];
 @endphp
 @extends('jordan.live.workspace', ['heading'=>'Admin workspace','workspace'=>'admin','tabs'=>$tabs])
@@ -25,7 +25,7 @@
         <script defer src="{{ asset('jordan/vendor/chart.umd.js') }}"></script>
         <script type="module" src="{{ asset('jordan/admin-financials.js') }}?v={{ filemtime(public_path('jordan/admin-financials.js')) }}"></script>
     @endpush
-@elseif(in_array($tab,['posts','services','bookings','reviews'],true))
+@elseif(in_array($tab,['posts','services','bookings','reviews','notifications','contact'],true))
     @push('head')
         <link rel="stylesheet" href="{{ asset('jordan/admin-community.css') }}?v={{ filemtime(public_path('jordan/admin-community.css')) }}">
     @endpush
@@ -65,11 +65,21 @@
 @endpush
 @section('workspace')
 @php
-    $otherFilters = request()->only('q','status','sort','list','type','destination','group','section','provider','rating','listing');
+    $otherFilters = request()->only('q','status','sort','list','type','destination','group','section','provider','rating','listing','unread');
 @endphp
 <div class="admin-title-row" dir="ltr">
     <h1>{{ $tabs[$tab] }}</h1>
-    @if($tab==='users')
+    @if($tab==='contact')
+        <span class="admin-export">{{ $unread }} unread</span>
+        @push('scripts')
+            <script type="module" src="{{ asset('jordan/admin-contact.js') }}?v={{ filemtime(public_path('jordan/admin-contact.js')) }}"></script>
+        @endpush
+    @elseif($tab==='notifications')
+        <form class="an-read-all" method="post" action="{{ route('account.read') }}">
+            @csrf
+            <button type="submit">Mark all as read</button>
+        </form>
+    @elseif($tab==='users')
         <a class="admin-export" href="{{ route('admin', ['tab'=>'users','export'=>'csv'] + $filters + request()->only('from','to')) }}" download>↓ Export data</a>
     @endif
     <form class="admin-period" method="get" action="{{ url()->current() }}" dir="ltr">
@@ -82,7 +92,11 @@
     <a href="{{ route('admin',['tab'=>$tab,'reset_period'=>1] + $otherFilters) }}">Reset</a>
     </form>
 </div>
-@if(in_array($tab,['refunds','objections'],true))
+@if($tab==='contact')
+    @include('jordan.live.admin-contact')
+@elseif($tab==='notifications')
+    @include('jordan.live.admin-notifications')
+@elseif(in_array($tab,['refunds','objections'],true))
     @include('jordan.live.admin-disputes')
 @elseif($tab==='payments')
     @include('jordan.live.admin-financials')

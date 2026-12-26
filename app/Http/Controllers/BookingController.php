@@ -78,7 +78,9 @@ class BookingController extends Controller
         $user = $request->user();
         $provider = $user->role === 'provider' && $booking->record_type === 'booking' && $booking->service?->provider?->user_id === $user->id;
         abort_unless($booking->user_id === $user->id || $user->role === 'admin' || $provider, 404);
-        $booking->load(['children', 'transactions', 'review', 'service.resources']);
+        $booking->load($booking->record_type === 'order'
+            ? ['user', 'children.service.provider', 'children.resource', 'transactions']
+            : ['transactions', 'review', 'service.resources']);
         $resources = match ($booking->service?->booking_type) {
             'full_day' => $booking->service->provider->resources()->where('resource_type', 'vehicle')->where('status', 'active')->get(),
             'resource' => $booking->service->resources->where('status', 'active'),

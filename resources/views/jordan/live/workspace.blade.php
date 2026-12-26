@@ -18,6 +18,10 @@ $providerNavIcons = [
     'reviews'=>'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
     'notifications'=>'<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/>',
     'settings'=>'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8Z"/>',
+    'trips'=>'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+    'favorites'=>'<path d="M12 21 4 13C-2 6 7 1 12 7c5-6 14-1 8 6Z"/>',
+    'transactions'=>'<path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/>',
+    'objections'=>'<path d="M12 3 2 21h20ZM12 9v5m0 3v1"/>',
     'profile'=>'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 ];
 @endphp
@@ -25,7 +29,7 @@ $providerNavIcons = [
     @if($workspace === 'admin')
         @include('jordan.live.admin-sidebar')
     @else
-    <aside class="panel workspace-sidebar">
+    <aside class="panel workspace-sidebar" id="workspace-navigation">
         @if($workspace === 'provider')
             <div class="provider-sidebar__identity">
                 <div><strong>{{ $profile->business_name }}</strong><span>{{ $profile->verification_status === 'approved' ? 'Verified partner' : str($profile->verification_status)->headline() }}</span></div>
@@ -37,8 +41,8 @@ $providerNavIcons = [
         <nav aria-label="{{ $heading }} navigation">
             @foreach($tabs as $key => $label)
                 @continue($workspace === 'account' && $key === 'settings')
-                <a class="side-link{{ $workspace === 'provider' ? ' provider-sidebar__link' : '' }}" href="{{ route($workspace, $key) }}" @if($key === $tab) aria-current="page" @endif>
-                    @if($workspace === 'provider')<svg viewBox="0 0 24 24" aria-hidden="true">{!! $providerNavIcons[$key] ?? $providerNavIcons['profile'] !!}</svg>@endif
+                <a class="side-link{{ $workspace === 'provider' ? ' provider-sidebar__link' : '' }}" href="{{ route($workspace, $key) }}" title="{{ $label }}" @if($key === $tab) aria-current="page" @endif>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{!! $providerNavIcons[$key] ?? $providerNavIcons['profile'] !!}</svg>
                     <span>{{ $workspace === 'provider' && $key === 'services' ? 'My Services' : $label }}</span>
                 </a>
             @endforeach
@@ -46,6 +50,7 @@ $providerNavIcons = [
     </aside>
     @endif
     <div class="dash-main stack">
+        <button type="button" class="workspace-menu" aria-controls="workspace-drawer" aria-expanded="false">☰ Dashboard menu</button>
         @unless($workspace === 'admin' || $accountOverview || $providerOverview || $providerProfilePage || $providerServicesPage)
         @include('jordan.live.banner', [
             'heading' => $tabs[$tab] ?? 'Account settings',
@@ -62,4 +67,7 @@ $providerNavIcons = [
         @yield('workspace')
     </div>
 </div>
+<dialog class="workspace-drawer" id="workspace-drawer" aria-label="{{ $heading }} navigation">
+    <button type="button" class="workspace-drawer-close" aria-label="Close dashboard menu" autofocus>×</button>
+</dialog>
 @endsection

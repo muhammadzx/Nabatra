@@ -47,7 +47,16 @@
                 </div>
             </article>
         @empty
-            <p class="empty">No destinations match these filters.</p>
+            <div class="cm-empty ad-dest__empty">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <h2>{{ request()->filled('q') || request()->filled('status') ? 'No matching destinations' : 'No destinations in this period' }}</h2>
+                @if(request()->filled('q') || request()->filled('status'))
+                    <p>Try another search or clear the filters.</p>
+                    <a href="{{ route('admin',['tab'=>'destinations'] + request()->only('from','to')) }}">Clear filters</a>
+                @else
+                    <p>Choose a different period or add a destination.</p>
+                @endif
+            </div>
         @endforelse
     </div>
     @include('jordan.live.pager')

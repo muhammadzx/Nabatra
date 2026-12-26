@@ -24,7 +24,7 @@
         default=>$tab,
     };
 @endphp
-<aside class="admin-rail" dir="ltr">
+<aside id="workspace-navigation" class="admin-rail" dir="ltr">
     <div class="admin-rail__brand">
         <svg aria-hidden="true" viewBox="0 0 48 48"><path d="M3 40 17 7 34 40M14 40 30 8 45 40"/></svg>
         <div><strong>Jordan</strong><span>Smart Tourism · Admin</span></div>
@@ -35,9 +35,9 @@
                 <div class="admin-rail__label">{{ $group }}</div>
                 @foreach($links as $key=>$label)
                     <div class="admin-rail__row" @if($activeSection === $key) data-current @endif>
-                        <a @if($key === 'contact') aria-disabled="true" title="Not available yet" @else href="{{ route('admin',['tab'=>$key] + request()->only('from','to')) }}" @endif
-                           @if($tab === $key) aria-current="page" @endif>
-                            <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$key] !!}</svg>{{ $label }}
+                        <a href="{{ route('admin',['tab'=>$key] + request()->only('from','to')) }}"
+                           @if($tab === $key) aria-current="page" @endif title="{{ $label }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$key] !!}</svg><span>{{ $label }}</span>
                         </a>
                         @if(!empty($badges[$key][0]))
                             @php([$number,$hint,$target,$status] = $badges[$key])

@@ -14,14 +14,12 @@ class AdminMiddleware
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
-{
-    $user=$request->user();
-    if ($user->role !== 'admin' || $user->status !=='active') {
-        return response()->json([
-            'message' => 'Forbidden'
-        ], 403);
-    }
+    {
+        $user = $request->user();
+        if ($user?->role !== 'admin' || $user->status !== 'active') {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
 
-    return $next($request);
-}
+        return $next($request);
+    }
 }

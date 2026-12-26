@@ -57,6 +57,14 @@ final class DemoMonthSeeder extends Seeder
             $this->completedExamples($services->firstWhere('service_type', 'activity'), $tourists);
             $this->settlementExamples($services, $calendar, $tourists[0]);
             $this->supportingData($tourists[0]);
+            foreach (range(1, 10) as $index) {
+                DB::table('contact_messages')->insert([
+                    'name'=>'Demo visitor '.$index, 'email'=>'visitor'.$index.'@example.test',
+                    'subject'=>'Trip planning question '.$index,
+                    'message'=>'Could you help me plan a visit to Jordan?',
+                    'created_at'=>$this->now->subMinutes($index),
+                ]);
+            }
             $this->expandCoverage();
             $this->call(RegionalServiceSeeder::class);
             $this->call(NationalHeritageSeeder::class);

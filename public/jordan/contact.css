@@ -1,0 +1,22 @@
+.platform .contact-page {max-width:1120px;margin:auto;padding:24px 0 36px}
+.contact-heading {text-align:center;margin-bottom:24px}
+.platform .contact-heading h1 {margin:0;font-size:34px}
+.contact-heading p,.contact-help dd,.contact-success p {color:#c7d1c8}
+.contact-grid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.contact-card {background:#222c26;border:1px solid #405048;border-radius:14px;padding:20px;min-width:0}
+.platform .contact-card h2 {font-size:21px;margin:0 0 14px}
+.platform .contact-form,.contact-field {display:grid;gap:12px}
+.contact-field {gap:5px}
+.platform .contact-field :is(input,textarea) {min-height:44px;width:100%;padding:10px 12px;background:#19231e;border:1px solid #526057;color:#f4eee5;border-radius:9px}
+.platform .contact-field [aria-invalid=true] {border-color:#df8b79}
+.contact-field .contact-error {margin:0;color:#ffac9a;font-size:13px}
+.contact-help {overflow:hidden;padding:0}
+.contact-help img {display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.contact-help>div {padding:20px}
+.contact-help dl,.contact-help dd {margin:0}
+.contact-help dt {font-weight:700}
+.contact-help dd {margin-bottom:12px}
+.contact-success {text-align:center;padding:20px 0}
+.contact-success>span {display:inline-grid;place-items:center;width:55px;height:55px;border-radius:50%;background:#344c3b;color:#b6dbaf;font-size:25px;margin-bottom:12px}
+@media(max-width:700px){.contact-grid{grid-template-columns:1fr}.contact-page{padding-inline:8px}}
+

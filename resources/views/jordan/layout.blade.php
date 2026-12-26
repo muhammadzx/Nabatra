@@ -76,7 +76,7 @@
     </section>
 @endauth
 @yield('content')
-@php($flashError = $errors->any())
+@php($flashError = $errors->any() && !request()->routeIs('contact'))
 @php($flashMessage = $flashError ? implode(' ', $errors->all()) : (session('message') ?? ($failure ?? null)))
 @if($flashMessage)
     <p data-site-flash @class(['flash-toast','flash-toast--error'=>$flashError || !empty($failure)]) role="{{ $flashError || !empty($failure) ? 'alert' : 'status' }}">{{ $flashMessage }}</p>
@@ -108,7 +108,7 @@
 <footer class="site-footer">
     <a class="brand" href="{{ route('home') }}">Jordan.</a>
     <div><a href="{{ route('destinations') }}">Destinations</a><a href="{{ route('marketplace') }}">Marketplace</a><a href="{{ route('planner') }}">Trip Planner</a><a href="{{ route('community') }}">Community</a></div>
-    <div><a href="{{ route('account') }}">Tourist account</a><a href="{{ route('provider', 'apply') }}">Become a provider</a><a href="{{ route('provider') }}">Provider workspace</a><a href="{{ route('admin') }}">Admin workspace</a><a href="{{ route('credits') }}">Image credits</a></div>
+    <div><a href="{{ route('account') }}">Tourist account</a><a href="{{ route('provider', 'apply') }}">Become a provider</a><a href="{{ route('provider') }}">Provider workspace</a><a href="{{ route('admin') }}">Admin workspace</a><a href="{{ route('credits') }}">Image credits</a><a href="{{ route('contact') }}">Contact us</a></div>
     <small>Jordan Smart Tourism · Payments use the test gateway.</small>
 </footer>
 <dialog id="site-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">

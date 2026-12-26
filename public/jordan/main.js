@@ -32,16 +32,56 @@ if (landingHeader) {
     updateLandingHeader();
 }
 
-menu?.addEventListener('click', () => {
-    menu.setAttribute('aria-expanded', String(nav.classList.toggle('open')));
+const setNavOpen = open => {
+    nav?.classList.toggle('open', open);
+    menu?.setAttribute('aria-expanded', String(open));
+};
+menu?.addEventListener('click', () => setNavOpen(!nav.classList.contains('open')));
+document.addEventListener('click', event => {
+    if (!nav?.contains(event.target) && !menu?.contains(event.target)) setNavOpen(false);
+});
+nav?.addEventListener('click', event => {
+    if (event.target.closest('a')) setNavOpen(false);
 });
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && nav?.classList.contains('open')) {
-        nav.classList.remove('open');
-        menu.setAttribute('aria-expanded', 'false');
+        setNavOpen(false);
         menu.focus();
     }
 });
+
+const workspaceNavigation = document.querySelector('#workspace-navigation');
+const workspaceDrawer = document.querySelector('#workspace-drawer');
+const workspaceMenu = document.querySelector('.workspace-menu');
+
+if (workspaceNavigation && workspaceDrawer && workspaceMenu) {
+    const desktopParent = workspaceNavigation.parentElement;
+    const mobile = matchMedia('(max-width: 991px)');
+    const syncNavigation = () => {
+        if (mobile.matches) {
+            workspaceDrawer.append(workspaceNavigation);
+        } else {
+            if (workspaceDrawer.open) workspaceDrawer.close();
+            desktopParent.prepend(workspaceNavigation);
+        }
+    };
+    workspaceMenu.addEventListener('click', () => {
+        workspaceDrawer.showModal();
+        workspaceMenu.setAttribute('aria-expanded', 'true');
+        document.documentElement.classList.add('workspace-drawer-open');
+    });
+    workspaceDrawer.querySelector('.workspace-drawer-close').addEventListener('click', () => workspaceDrawer.close());
+    workspaceDrawer.addEventListener('click', event => {
+        if (event.target === workspaceDrawer || event.target.closest('nav a')) workspaceDrawer.close();
+    });
+    workspaceDrawer.addEventListener('close', () => {
+        document.documentElement.classList.remove('workspace-drawer-open');
+        workspaceMenu.setAttribute('aria-expanded', 'false');
+        if (mobile.matches) workspaceMenu.focus();
+    });
+    mobile.addEventListener('change', syncNavigation);
+    syncNavigation();
+}
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const landingSections = document.querySelectorAll('.landing #main > section.section:not(.hero)');

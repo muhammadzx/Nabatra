@@ -55,3 +55,8 @@
 .ad-dest__price {color:#e4ab72}
 .ad-dest__quantity,.ad-dest__location {color:#c1cabe;font-size:13px}
 .ad-dest__location {display:flex;gap:4px 8px;flex-wrap:wrap}
+
+.platform .ad-dest__empty {grid-column:1/-1;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;min-height:200px;padding:20px;background:rgba(34,44,38,.94);border-radius:14px}
+.ad-dest__empty svg {width:34px;height:34px;stroke:#e4b27e;stroke-width:1.5;fill:none}
+.ad-dest__empty p {margin:0;color:#bdc8be}
+.ad-dest__empty a {color:#e4b27e}

@@ -126,7 +126,7 @@ class AccountController extends Controller
             $notification->update(['read_at' => now()]);
         }
         $path = $notification->action_url;
-        if ($path && str_starts_with($path, '/') && !str_starts_with($path, '//') && !str_contains($path, '\\')) {
+        if ($path && str_starts_with($path, '/') && !str_starts_with($path, '//') && !str_contains($path, '\\') && !preg_match('/[\x00-\x1f\x7f]/', $path)) {
             return redirect()->to($path);
         }
 
@@ -137,6 +137,6 @@ class AccountController extends Controller
     {
         $request->user()->notifications()->whereNull('read_at')->update(['read_at' => now()]);
 
-        return back();
+        return back()->with('message', 'Notifications marked as read.');
     }
 }

@@ -2,7 +2,10 @@
     $entries = $booking->transactions->filter(fn ($entry) =>
         in_array($entry->transaction_type, ['payment', 'refund', 'platform_advance', 'objection'], true)
         || ($entry->transaction_type === 'refund_adjustment' && $entry->reason));
-    $showBookingPrices = $booking->children->count() > 1;
+    $providers = $booking->children->pluck('service.provider.business_name')->filter()->unique()->values();
+    $customerName = trim($booking->user?->first_name.' '.$booking->user?->last_name);
+    $payments = $entries->where('transaction_type','payment')->where('status','succeeded');
+    $refunds = $entries->where('transaction_type','refund')->where('status','succeeded');
     $showEntryAmounts = $entries->count() > 1 || $entries->contains(fn ($entry) =>
         $entry->transaction_type !== 'payment' || $entry->amount !== $booking->total_price);
     $status = $booking->status;
@@ -31,10 +34,29 @@
             <div><h1>Invoice</h1><span>{{ $reference }}</span></div>
             <div class="invoice-brand"><strong>Jordan</strong><span>Smart Tourism</span></div>
         </div>
+        <div class="invoice-parties">
+            <section>
+                <h2>Customer</h2>
+                <strong>{{ $customerName ?: '—' }}</strong>
+                @if($booking->user?->email)<span>{{ $booking->user->email }}</span>@endif
+            </section>
+            <section>
+                <h2>{{ $providers->count() > 1 ? 'Service providers' : 'Service provider' }}</h2>
+                @forelse($providers as $provider)<strong>{{ $provider }}</strong>
+                @empty<span>No provider recorded for this order</span>@endforelse
+            </section>
+            <section>
+                <h2>Order details</h2>
+                <span>{{ $booking->booking_number }}</span>
+                @if($booking->created_at)<time datetime="{{ $booking->created_at->toIso8601String() }}">{{ $booking->created_at->format('d M Y, H:i') }}</time>@endif
+            </section>
+        </div>
         <dl class="invoice-totals">
             <div><dt>Order status</dt><dd class="invoice-{{ $tone }}">{{ Str::headline($status) }}</dd></div>
             <div><dt>Order total</dt><dd>JOD {{ $booking->total_price }}</dd></div>
             <div><dt>Bookings</dt><dd>{{ $booking->children->count() }}</dd></div>
+            @if($payments->isNotEmpty())<div><dt>Amount paid</dt><dd>JOD {{ number_format($payments->sum('amount'),3) }}</dd></div>@endif
+            @if($refunds->isNotEmpty())<div><dt>Amount refunded</dt><dd>JOD {{ number_format($refunds->sum('amount'),3) }}</dd></div>@endif
         </dl>
         @if($message)
             <section class="invoice-state invoice-{{ $tone }}">
@@ -48,15 +70,20 @@
                 <span>{{ $booking->children->count() }} {{ Str::plural('booking',$booking->children->count()) }}</span>
             </div>
             @forelse($booking->children as $child)
-                <div @class(['booking-order__booking', 'booking-order__booking--priced' => $showBookingPrices])>
+                <div class="booking-order__booking booking-order__booking--priced">
                     <div>
                         <strong>{{ $child->service_name ?? $child->booking_number }}</strong>
+                        <span class="invoice-booking-meta">{{ $child->booking_number }}@if($child->service?->provider?->business_name) · {{ $child->service->provider->business_name }}@endif</span>
+                        @if($child->resource?->name)<span class="invoice-booking-meta">{{ $child->resource->name }}</span>@endif
                         @if($child->start_at)
-                            <time datetime="{{ $child->start_at->toIso8601String() }}">{{ $child->start_at->format('d M Y, H:i') }}</time>
+                            <time datetime="{{ $child->start_at->toIso8601String() }}">{{ $child->start_at->format('d M Y, H:i') }}@if($child->end_at) – {{ $child->end_at->format('d M Y, H:i') }}@endif</time>
+                        @endif
+                        @if($child->quantity || $child->participants_count)
+                            <span class="invoice-booking-meta">@if($child->quantity)Quantity {{ $child->quantity }}@endif @if($child->participants_count)· Guests {{ $child->participants_count }}@endif</span>
                         @endif
                     </div>
                     <span class="record-summary__status">{{ str($child->status)->headline() }}</span>
-                    @if($showBookingPrices)<strong class="booking-order__money">JOD {{ $child->total_price }}</strong>@endif
+                    <strong class="booking-order__money">JOD {{ $child->total_price }}</strong>
                     <a class="btn secondary" href="{{ route('checkout', $child) }}">View booking</a>
                 </div>
             @empty

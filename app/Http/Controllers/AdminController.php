@@ -41,6 +41,35 @@ class AdminController extends Controller
         if (in_array($tab, ['providers', 'applications'], true)) {
             return $this->providers($request, $tab);
         }
+        if ($tab === 'contact') {
+            [$from,$until] = $this->period($request);
+            $filters = $request->validate(['q'=>'nullable|string|max:100','message'=>'nullable|integer|min:1']);
+            $inbox = DB::table('contact_messages')->whereNull('deleted_at')
+                ->where('created_at','>=',$from)->where('created_at','<',$until);
+            $unread = (clone $inbox)->whereNull('read_at')->count();
+            $records = $inbox->when($request->boolean('unread'), fn ($rows) => $rows->whereNull('read_at'))
+                ->when($filters['q'] ?? null, fn ($rows,$term) => $rows->where(fn ($matches) =>
+                    $matches->where('name','like',"%$term%")->orWhere('email','like',"%$term%")
+                        ->orWhere('subject','like',"%$term%")->orWhere('message','like',"%$term%")))
+                ->latest()->orderByDesc('id')->paginate(10)->appends($request->except('message','page'));
+            if ($records->currentPage() > $records->lastPage()) {
+                return redirect($records->url($records->lastPage()));
+            }
+            $selected = $records->getCollection()->firstWhere('id', $filters['message'] ?? null) ?? $records->first();
+            return view('jordan.live.admin',compact('tab','records','selected','unread'));
+        }
+        if ($tab === 'notifications') {
+            [$from,$until] = $this->period($request);
+            $notifications = $request->user()->notifications()
+                ->where('created_at','>=',$from)->where('created_at','<',$until);
+            $unread = (clone $notifications)->whereNull('read_at')->count();
+            $records = $notifications->when($request->boolean('unread'), fn ($rows) => $rows->whereNull('read_at'))
+                ->latest()->orderByDesc('id')->paginate(10)->withQueryString();
+            if ($records->currentPage() > $records->lastPage()) {
+                return redirect($records->url($records->lastPage()));
+            }
+            return view('jordan.live.admin',compact('tab','unread','records'));
+        }
         if ($tab === 'orders') {
             return redirect()->route('admin', ['tab'=>'bookings','listing'=>'orders'] + $request->only('q','status','sort','page','from','to'));
         }
@@ -373,6 +402,19 @@ class AdminController extends Controller
         return ['tab' => $tab, 'stats' => $stats, 'reviewProviders'=>$reviewProviders, 'bookingStatuses'=>$bookingStatuses,'bookingBars'=>$bookingBars,'bookingGroup'=>$bookingGroup,'serviceTypes'=>$serviceTypes, 'destinations'=>$destinations, 'records' => $scope($query)->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(in_array($tab, ['destinations','posts','reviews'], true) ? 6 : (in_array($tab,['services','bookings'],true) ? 10 : 15))->appends($request->except(['render', 'page'])),
             'categories' => $tab === 'destinations' ? Catalog::categories('destination')->get() : collect(),
         ];
+    }
+
+    public function updateContact(Request $request, int $id)
+    {
+        $action = $request->validate(['action'=>'required|in:read,delete'])['action'];
+        $message = DB::table('contact_messages')->where('id',$id)->whereNull('deleted_at');
+        if ($action === 'delete') {
+            abort_unless($message->update(['deleted_at'=>now()]), 404);
+        } else {
+            abort_unless($message->exists(), 404);
+            $message->whereNull('read_at')->update(['read_at'=>now()]);
+        }
+        return back()->with('message', $action === 'delete' ? 'Message deleted.' : 'Message marked as read.');
     }
 
     public function update(Request $request, string $kind, ?int $id = null)

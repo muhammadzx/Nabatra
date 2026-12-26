@@ -619,6 +619,47 @@ class PlatformRoutesTest extends TestCase
         $this->get('/admin/destinations?q=Petra')->assertOk()->assertDontSee('aria-label="Delete Petra"', false);
     }
 
+    public function test_guest_contact_messages_reach_the_admin_inbox(): void
+    {
+        $this->get('/contact')->assertOk()->assertSeeText('Send us a message');
+        $this->from('/contact')->post('/contact',['email'=>'invalid'])->assertSessionHasErrors(['name','email','subject','message']);
+        $this->post('/contact',['name'=>'Guest QA','email'=>'guest@example.test','subject'=>'Travel question','message'=>'Can you help?'])
+            ->assertRedirect(route('contact'))->assertSessionHas('contact_sent',true);
+        $this->assertDatabaseHas('contact_messages',['subject'=>'Travel question','user_id'=>null]);
+        $this->get('/admin/contact')->assertRedirect(route('login'));
+        $this->actingAs($this->admin())->get('/admin/contact')->assertOk()->assertSeeText('Travel question')->assertSeeText('Can you help?');
+        $this->get('/contact')->assertSee($this->app['auth']->user()->email);
+        $id = DB::table('contact_messages')->where('subject','Travel question')->value('id');
+        $this->from('/admin/contact')->post('/admin/contact/'.$id,['action'=>'read'])->assertRedirect('/admin/contact');
+        $this->get('/admin/contact?unread=1')->assertOk()->assertDontSeeText('Travel question');
+        $this->from('/admin/contact')->post('/admin/contact/'.$id,['action'=>'delete'])->assertRedirect('/admin/contact');
+        $this->assertSoftDeleted('contact_messages',['id'=>$id]);
+        $this->get('/admin/contact')->assertOk()->assertDontSeeText('Travel question');
+    }
+
+    public function test_workspace_middleware_rejects_other_roles_and_inactive_accounts(): void
+    {
+        foreach (['/account','/provider','/admin','/admin/contact'] as $path) {
+            $this->get($path)->assertRedirect(route('login'));
+        }
+        foreach (['tourist','provider','admin'] as $role) {
+            $user = User::factory()->create(['role'=>$role,'status'=>'active']);
+            $this->actingAs($user)->get('/account/settings')->assertOk();
+            if ($role !== 'admin') {
+                $this->get('/admin/contact')->assertForbidden();
+                $this->post('/admin/contact/1',['action'=>'delete'])->assertForbidden();
+                $this->getJson('/api/admin/overview')->assertForbidden();
+            }
+            if ($role !== 'provider') {
+                $this->get('/provider')->assertForbidden();
+                $this->post('/provider/manage/service/1')->assertForbidden();
+            }
+        }
+        $this->actingAs(User::factory()->create(['role'=>'admin','status'=>'suspended']))
+            ->getJson('/api/admin/overview')->assertForbidden();
+        $this->get('/admin')->assertRedirect(route('login'));
+    }
+
     private function tripData(): array
     {
         return ['title'=>'Test itinerary','start_date'=>now()->addDays(4)->toDateString(),'end_date'=>now()->addDays(6)->toDateString(),
