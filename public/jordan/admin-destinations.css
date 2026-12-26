@@ -60,3 +60,23 @@
 .ad-dest__empty svg {width:34px;height:34px;stroke:#e4b27e;stroke-width:1.5;fill:none}
 .ad-dest__empty p {margin:0;color:#bdc8be}
 .ad-dest__empty a {color:#e4b27e}
+/* Keep destination names and metrics legible inside narrow cards. */
+.ad-dest { container-type: inline-size; }
+.ad-dest__card { min-width: 0; }
+.ad-dest__location { overflow-wrap: anywhere; }
+@container (max-width: 760px) {
+    .ad-dest__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .platform .ad-dest__filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 460px) {
+    .ad-dest__grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .platform .ad-dest__filters { grid-template-columns: minmax(0,1fr); }
+    .ad-dest__body { padding: 12px; }
+    .ad-dest__actions :is(a,button) { min-height: 44px; }
+}
+@media(max-height: 550px) {
+    .ad-dest__dialog > .ad-dest__line { padding: 10px 14px; }
+    .ad-wizard__steps { padding-inline: 14px; gap: 7px; }
+    .ad-wizard__body { padding: 12px 14px; }
+    .platform .ad-wizard__footer { padding: 8px 14px; gap: 6px; }
+}

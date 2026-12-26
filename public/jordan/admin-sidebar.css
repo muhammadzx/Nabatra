@@ -76,3 +76,15 @@
     .admin-dashboard .admin-period label {width:100%;justify-content:space-between}
     .admin-dashboard .admin-period input[type=datetime-local] {width:calc(100% - 44px)}
 }
+/* Admin content widths account for the full or compact navigation rail. */
+.admin-dashboard .dash-main { container-type: inline-size; }
+.admin-dashboard .admin-title-row > * { min-width: 0; }
+.admin-dashboard .admin-period label { min-width: 0; }
+.admin-dashboard .admin-period input[type=datetime-local] { max-width: 100%; }
+.admin-dashboard .admin-title-row h1 { overflow-wrap: anywhere; }
+@container (max-width: 480px) {
+    .admin-dashboard .admin-title-row { gap: 8px; }
+    .admin-dashboard .admin-period { width: 100%; }
+    .admin-dashboard .admin-period label { width: 100%; justify-content: space-between; }
+    .admin-dashboard .admin-period input[type=datetime-local] { flex: 1; width: auto; }
+}

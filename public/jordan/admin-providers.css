@@ -62,3 +62,10 @@
     .ap-tabs a { font-size:12px; padding:6px }
     .ap dl { grid-template-columns:1fr }
 }
+@container (max-width: 360px) {
+    .ap .ap-card { padding: 12px; }
+    .ap-chart { gap: 12px; }
+    .ap-row > * { min-width: 0; }
+    .ap-tabs a { min-height: 40px; display: inline-flex; align-items: center; }
+    .ap-key div { gap: 8px; }
+}

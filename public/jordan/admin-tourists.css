@@ -52,3 +52,9 @@
     .ta-stats .ta-card { padding:9px; grid-template-rows:auto 1fr auto; overflow-wrap:anywhere }
     .ta-stats strong { font-size:20px }
 }
+@container (max-width: 360px) {
+    .ta-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .ta-stats .ta-card:first-child { grid-column: 1/-1; }
+    .ta-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+    .ta-row > * { min-width: 0; }
+}

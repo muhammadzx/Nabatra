@@ -45,3 +45,10 @@
     .ao .ao-stats { gap:8px }
     .platform .ao-tabs button { padding:7px }
 }
+@container (max-width: 360px) {
+    .ao .ao-card { padding: 10px; }
+    .ao-stats strong { font-size: 19px; }
+    .ao .ao-tasks a { padding: 10px 0; }
+    .ao-bar { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 6px; }
+    .ao-bar span { white-space: normal; overflow-wrap: anywhere; }
+}
