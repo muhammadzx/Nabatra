@@ -1,7 +1,7 @@
 @extends('jordan.live.page', ['title' => 'Checkout'])
 @section('platform')
 @include('jordan.live.banner', ['heading' => $trip?->title ?? 'Review your booking', 'eyebrow' => 'Checkout', 'scene' => 'services', 'summary' => 'Availability is checked again at payment. All items in a trip are confirmed together.'])
-<div class="split">
+<div class="split tourist-checkout">
     <section class="panel stack"><h2>Booking summary</h2>
         @if($conflicts)
             <div role="alert" class="error-msg">

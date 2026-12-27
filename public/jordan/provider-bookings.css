@@ -52,4 +52,20 @@ body.tourism-theme .partner-bookings dialog.pb-drawer {
     .pb-row span:first-child { grid-column:1/-1; }
     .pb-row span[aria-hidden] { display:none; }
     .pb-filters button { font-size:13px; padding:7px; }
+    .partner-bookings button.pb-row > span:nth-child(2)::before,
+    .partner-bookings button.pb-row > span:nth-child(3)::before,
+    .partner-bookings button.pb-row > span:nth-child(4)::before {
+        display:block;
+        margin-bottom:2px;
+        color:#b5c0b7;
+        font-size:11px;
+        font-weight:500;
+    }
+    .partner-bookings button.pb-row > span:nth-child(2)::before { content:"Date"; }
+    .partner-bookings button.pb-row > span:nth-child(3)::before { content:"Amount"; }
+    .partner-bookings button.pb-row > span:nth-child(4)::before { content:"Status"; }
+}
+@media(max-width:480px) {
+    body.tourism-theme .partner-bookings dialog.pb-drawer { padding:16px; }
+    .pb-drawer dl { grid-template-columns:minmax(0,1fr); gap:12px; margin:16px 0; padding:16px 0; }
 }

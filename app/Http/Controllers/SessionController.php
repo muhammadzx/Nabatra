@@ -69,8 +69,8 @@ class SessionController extends Controller
                 'user' => $user->id,
                 'version' => $this->version($user),
             ]);
-            Mail::raw("Use this link within 30 minutes to reset your Jordan Smart Tourism password:\n".$url,
-                fn ($mail) => $mail->to($user->email)->subject('Reset your Jordan Smart Tourism password'));
+            Mail::raw("Use this link within 30 minutes to reset your Nabatra Smart Tourism password:\n".$url,
+                fn ($mail) => $mail->to($user->email)->subject('Reset your Nabatra Smart Tourism password'));
         }
 
         return back()->with('message', 'If the address is registered, a password reset link will be sent.');

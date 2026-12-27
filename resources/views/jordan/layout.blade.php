@@ -3,9 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Discover Jordan, build an itinerary and explore local tourism services.">
+    <meta name="description" content="Explore Jordan, plan trips and discover local tourism services with Nabatra.">
     <meta name="theme-color" content="#202825">
-    <title>@yield('title', 'Jordan Smart Tourism')</title>
+    <link rel="icon" href="{{ asset('images/branding/favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/branding/favicon-32x32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/branding/apple-touch-icon.png') }}">
+    <title>@yield('title', 'Nabatra Smart Tourism')</title>
     @php($fontSheet = request()->routeIs('home') ? 'jordan/home-fonts.css' : 'jordan/typography.css')
     <link rel="stylesheet" href="{{ asset($fontSheet) }}?v={{ filemtime(public_path($fontSheet)) }}">
     <link rel="stylesheet" href="{{ asset('jordan/landing.css') }}?v={{ filemtime(public_path('jordan/landing.css')) }}">
@@ -21,9 +24,9 @@
 @endif
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header tourism-header">
-    <a class="brand" href="{{ route('home') }}" aria-label="Jordan Smart Tourism home">
-        <svg aria-hidden="true" viewBox="0 0 48 48" width="43" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 40 17 7 24 20 30 9 45 40M11 40 24 20 35 40M17 7 19 31 11 40"/></svg>
-        <span>Jordan<small>Smart Tourism</small></span>
+    <a class="brand" href="{{ route('home') }}" aria-label="Nabatra Smart Tourism home">
+        <img class="brand-full" src="{{ asset('images/branding/nabatra-logo.svg') }}" alt="">
+        <img class="brand-icon" src="{{ asset('images/branding/nabatra-icon.svg') }}" alt="" aria-hidden="true">
     </a>
     <button type="button" class="menu" aria-controls="main-nav" aria-expanded="false" aria-label="Toggle navigation"><span class="icon-menu" aria-hidden="true"></span></button>
     <nav id="main-nav" aria-label="Main navigation">
@@ -106,10 +109,10 @@
     })();
 </script>
 <footer class="site-footer">
-    <a class="brand" href="{{ route('home') }}">Jordan.</a>
+    <a class="brand" href="{{ route('home') }}" aria-label="Nabatra Smart Tourism home"><img class="brand-full" src="{{ asset('images/branding/nabatra-logo.svg') }}" alt=""></a>
     <div><a href="{{ route('destinations') }}">Destinations</a><a href="{{ route('marketplace') }}">Marketplace</a><a href="{{ route('planner') }}">Trip Planner</a><a href="{{ route('community') }}">Community</a></div>
     <div><a href="{{ route('account') }}">Tourist account</a><a href="{{ route('provider', 'apply') }}">Become a provider</a><a href="{{ route('provider') }}">Provider workspace</a><a href="{{ route('admin') }}">Admin workspace</a><a href="{{ route('credits') }}">Image credits</a><a href="{{ route('contact') }}">Contact us</a></div>
-    <small>Jordan Smart Tourism · Payments use the test gateway.</small>
+    <small>Nabatra Smart Tourism · Payments use the test gateway.</small>
 </footer>
 <dialog id="site-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h2 id="confirm-title"></h2>

@@ -1,8 +1,8 @@
 @extends('jordan.layout')
-@section('title', 'Image credits · Jordan Smart Tourism')
+@section('title', 'Image credits · Nabatra Smart Tourism')
 @section('content')
 <main id="main" class="platform credits">
-    @include('jordan.live.banner', ['heading' => 'Image credits', 'eyebrow' => 'Jordan Smart Tourism', 'scene' => 'heritage', 'summary' => 'The Petra hero, Wadi Rum and Dead Sea illustrations, and stylized terrain are from the supplied Jordan Landing V4 template. The template describes its original imagery as AI-generated.'])
+    @include('jordan.live.banner', ['heading' => 'Image credits', 'eyebrow' => 'Nabatra Smart Tourism', 'scene' => 'heritage', 'summary' => 'The Petra hero, Wadi Rum and Dead Sea illustrations, and stylized terrain are from the supplied Jordan Landing V4 template. The template describes its original imagery as AI-generated.'])
     <section class="panel">
         <h2>Photography</h2>
         <p>Wikimedia Commons photographs were resized and re-encoded to WebP. Listing images illustrate the type of experience in the demo.</p>

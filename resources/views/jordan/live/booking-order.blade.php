@@ -24,7 +24,7 @@
     $reference = $booking->invoice_number ?? $booking->booking_number;
     $backUrl = auth()->user()?->role === 'admin' ? route('admin',['tab'=>'bookings','listing'=>'orders']) : route('account','transactions');
 @endphp
-<div class="booking-order stack">
+<div class="booking-order stack{{ auth()->user()?->role === 'tourist' ? ' tourist-invoice' : '' }}">
     <div class="invoice-tools">
         <a href="{{ $backUrl }}">‹ Back to orders</a>
         <button type="button" class="btn secondary" data-print>Print invoice</button>
@@ -32,7 +32,7 @@
     <article class="invoice-sheet">
         <div class="invoice-heading">
             <div><h1>Invoice</h1><span>{{ $reference }}</span></div>
-            <div class="invoice-brand"><strong>Jordan</strong><span>Smart Tourism</span></div>
+            <div class="invoice-brand"><img src="{{ asset('images/branding/nabatra-logo.svg') }}" alt="Nabatra Smart Tourism"></div>
         </div>
         <div class="invoice-parties">
             <section>
@@ -122,5 +122,5 @@
             <div><span>Order total</span><strong>JOD {{ $booking->total_price }}</strong></div>
         </div>
     </article>
-    <p class="invoice-signature">Jordan Smart Tourism</p>
+    <p class="invoice-signature">Nabatra Smart Tourism</p>
 </div>

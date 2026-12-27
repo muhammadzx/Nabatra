@@ -8,7 +8,7 @@
         <img src="{{ asset('jordan/assets/jerash.webp') }}" alt="Ancient columns and ruins in Jerash" fetchpriority="high">
         <div class="auth-visual__shade"></div>
         <div class="auth-visual__copy">
-            <p>Jordan Smart Tourism</p>
+            <p>Nabatra Smart Tourism</p>
             <h1>{{ $authHeading }}</h1>
             <span>Discover more. Travel deeper.</span>
         </div>

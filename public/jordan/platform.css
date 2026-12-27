@@ -5798,6 +5798,28 @@ body.tourism-theme .platform .dashboard > #workspace-navigation {
     overscroll-behavior: contain;
     align-self: start;
 }
+@media (min-width: 992px) {
+    body.tourism-theme .platform .dashboard > #workspace-navigation {
+        /* Shared desktop navbar is 55px tall; retain its 14px breathing room and 16px bottom margin. */
+        --workspace-navbar-height: 55px;
+        --workspace-sidebar-gap: 14px;
+        --workspace-sidebar-bottom-gap: 16px;
+        top: calc(var(--workspace-navbar-height) + var(--workspace-sidebar-gap));
+        height: calc(100dvh - var(--workspace-navbar-height) - var(--workspace-sidebar-gap) - var(--workspace-sidebar-bottom-gap));
+        min-height: calc(100dvh - var(--workspace-navbar-height) - var(--workspace-sidebar-gap) - var(--workspace-sidebar-bottom-gap));
+        max-height: calc(100dvh - var(--workspace-navbar-height) - var(--workspace-sidebar-gap) - var(--workspace-sidebar-bottom-gap));
+        box-sizing: border-box;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    body.tourism-theme .platform .dashboard > #workspace-navigation::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+}
 .workspace-sidebar .side-link svg {
     width: 20px;
     height: 20px;
@@ -5908,6 +5930,36 @@ body .workspace-drawer #workspace-navigation {
 .platform :is(.ao-plot,.ta-plot,.af-chart) > canvas { max-width: 100%; }
 body:has(dialog[open]) { overscroll-behavior: none; }
 html:has(dialog[open]) { overflow: hidden; }
+
+/* Nabatra marks: retain the full wordmark in regular layouts and use the emblem in compact navigation. */
+.site-header.tourism-header .brand { gap: 0; flex: none; }
+.site-header.tourism-header .brand-full,
+.site-footer .brand-full {
+    display: block;
+    width: 160px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+.site-header.tourism-header .brand-icon { display: none; width: 36px; height: 36px; object-fit: contain; }
+.site-footer .brand { display: inline-flex; align-items: center; }
+.admin-rail__brand { align-items: center; }
+.admin-rail__brand-full { display: block; width: 132px; max-width: 100%; height: auto; flex: none; }
+.admin-rail__brand-icon { display: none; width: 38px; height: 38px; flex: none; object-fit: contain; }
+.admin-rail__brand > div { min-width: 0; }
+.admin-rail__brand > div span { display: block; color: #c1c7c1; font-size: 12px; }
+.invoice-brand img { display: block; width: clamp(132px, 15vw, 180px); max-width: 100%; height: auto; }
+@media (min-width: 992px) and (max-width: 1199px) {
+    .admin-rail__brand-full { display: none; }
+    .admin-rail__brand-icon { display: block; }
+}
+@media (max-width: 520px) {
+    .site-header.tourism-header .brand-full { display: none; }
+    .site-header.tourism-header .brand-icon { display: block; }
+}
+@media print {
+    body.inner.tourism-theme .platform .booking-order .invoice-brand { padding: 8px 12px; border-radius: 6px; background: #15231b !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 body dialog:not(.workspace-drawer):not(.community-image-viewer) {
     box-sizing: border-box;
     max-width: calc(100% - 24px);
@@ -5944,4 +5996,65 @@ body dialog:not(.workspace-drawer):not(.community-image-viewer) {
     .auth-visual { min-height: 150px; }
     .auth-visual__copy { padding: 14px; }
     .auth-visual__copy h1 { font-size: clamp(24px,7vw,34px); }
+}
+/* Traveler pages: readable narrow-screen records with their field labels. */
+.account-dashboard .dash-main { container-type: inline-size; }
+.account-dashboard .account-settings-form { grid-template-columns: minmax(0,1fr); }
+.account-dashboard .account-settings-form > label { min-width: 0; display: grid; gap: 6px; }
+.platform .tourist-checkout form { grid-template-columns: minmax(0,1fr); }
+.platform .tourist-checkout form > label { display: grid; gap: 6px; min-width: 0; }
+@container (max-width: 900px) {
+    .account-dashboard .account-mobile-table { display: block; width: 100%; min-width: 0; }
+    .account-mobile-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .account-mobile-table tbody { display: grid; gap: 8px; }
+    .account-mobile-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; padding: 12px; border-bottom: 1px solid #ffffff26; }
+    .tourism-theme .account-mobile-table tbody :is(td,th) {
+        min-width: 0; padding: 0; border: 0; text-align: left; overflow-wrap: anywhere; white-space: normal;
+    }
+    .account-mobile-table tbody th, .account-mobile-table__wide, .account-mobile-table__action { grid-column: 1/-1; }
+    .account-mobile-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--theme-muted,#c3cbc1); font-size: .8rem; }
+    .account-mobile-table :is(time,.record-summary__status) { white-space: normal; }
+    .account-mobile-table__action :is(a,button) { min-height: 44px; }
+    .account-mobile-table__action form { margin: 0; }
+}
+@container (max-width: 420px) {
+    .account-record-grid--bookings .record-summary__heading { flex-wrap: wrap; }
+    .account-dashboard .account-record-grid--trips .record-summary { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; }
+    .account-dashboard .account-record-grid--trips .record-summary__action { grid-area: auto; justify-self: stretch; }
+    .account-dashboard .account-record-grid .record-summary__action { width: 100%; }
+    .account-overview__stats dd { overflow-wrap: anywhere; }
+    .account-dashboard .account-settings-form button { width: 100%; }
+}
+@media screen and (max-width: 480px) {
+    .platform .tourist-invoice { padding: 8px; }
+    .tourist-invoice .invoice-sheet { min-width: 0; padding: 12px; }
+    .tourist-invoice .invoice-totals dd { overflow-wrap: anywhere; }
+    .tourist-invoice .booking-order__history { padding: 8px; min-width: 0; }
+    .tourist-invoice .booking-order__history :is(th,td) { padding: 6px; overflow-wrap: anywhere; white-space: normal; }
+    .booking-order__history .table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+    .booking-order__history .data-table { min-width: 420px; table-layout: auto; }
+    .booking-order__history .data-table :is(th,td) { white-space: nowrap; overflow-wrap: normal; }
+    .booking-order__history .data-table td:last-child { min-width: 150px; white-space: normal; overflow-wrap: anywhere; }
+}
+.account-dashboard .account-mobile-table__action :is(a,button) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+.account-dashboard .account-mobile-table__action a.btn {
+    display: inline-flex;
+    width: max-content;
+    max-width: none;
+}
+@container (min-width: 500px) and (max-width: 900px) {
+    .account-mobile-table tbody tr { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .account-mobile-table__action { justify-self: start; }
+}
+@media (max-width: 680px) {
+    .platform .tourist-reservation .reservation-actions details > form {
+        grid-template-columns: minmax(0,1fr);
+        align-items: start;
+    }
+    .platform .tourist-reservation .reservation-actions details > form > * { min-width: 0; }
+    .platform .tourist-reservation .reservation-actions details > form label { display: grid; gap: 6px; }
+    .platform .tourist-reservation .reservation-actions details > form button { width: 100%; }
 }

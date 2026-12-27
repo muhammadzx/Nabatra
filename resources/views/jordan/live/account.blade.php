@@ -114,6 +114,7 @@
                         'status' => str($bookingStatus)->headline(),
                         'statusClass' => 'booking-status--'.$bookingStatus,
                         'headingPrice' => 'JOD '.number_format((float) $row->total_price, 3),
+                        'facts' => ['Reference' => $row->booking_number, 'Scheduled' => $row->start_at?->format('d M Y, H:i')],
                         'upcomingDate' => in_array($bookingStatus, ['pending', 'paid', 'confirmed'], true)
                             && $row->start_at?->greaterThanOrEqualTo(now($row->start_at->getTimezone())->startOfDay())
                             ? $row->start_at

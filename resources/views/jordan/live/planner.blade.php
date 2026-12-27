@@ -58,7 +58,7 @@
         <h3 tabindex="-1">Review your itinerary preferences</h3>
         <p data-plan-summary></p>
         @if(config('services.gemini.key'))
-            <p>Click Generate itinerary to send your trip preferences to Google Gemini. Jordan Smart Tourism checks the suggested services against the catalog before saving your draft.</p>
+            <p>Click Generate itinerary to send your trip preferences to Google Gemini. Nabatra checks the suggested services against the catalog before saving your draft.</p>
         @else
             <p>Click Generate itinerary to build a draft from your preferences and the local catalog.</p>
         @endif

@@ -26,8 +26,9 @@
 @endphp
 <aside id="workspace-navigation" class="admin-rail" dir="ltr">
     <div class="admin-rail__brand">
-        <svg aria-hidden="true" viewBox="0 0 48 48"><path d="M3 40 17 7 34 40M14 40 30 8 45 40"/></svg>
-        <div><strong>Jordan</strong><span>Smart Tourism · Admin</span></div>
+        <img class="admin-rail__brand-full" src="{{ asset('images/branding/nabatra-logo.svg') }}" alt="Nabatra">
+        <img class="admin-rail__brand-icon" src="{{ asset('images/branding/nabatra-icon.svg') }}" alt="" aria-hidden="true">
+        <div><span>Admin workspace</span></div>
     </div>
     <nav aria-label="Admin workspace navigation">
         @foreach($sections as $group=>$links)

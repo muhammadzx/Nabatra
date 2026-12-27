@@ -24,7 +24,7 @@
             || ($entry->transaction_type === 'refund_adjustment' && $entry->reason)
         : !$providerAccess || in_array($entry->transaction_type, ['provider_earning', 'platform_commission', 'refund_adjustment', 'cancellation_penalty', 'compensation', 'penalty_recovery'], true));
 @endphp
-<div class="reservation">
+<div class="reservation{{ $touristOwner ? ' tourist-reservation' : '' }}">
     @include('jordan.live.booking-summary')
     <div class="reservation-actions">
     @if(!$order && ($touristOwner || $providerAccess) && $booking->status === 'confirmed' && $booking->start_at?->isFuture())

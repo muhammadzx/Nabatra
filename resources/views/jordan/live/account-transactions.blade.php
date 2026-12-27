@@ -6,7 +6,7 @@
     <p class="empty">{{ $objections ? 'There are no financial objections to show.' : 'There are no transactions to show.' }}</p>
 @else
     <div class="table-scroll" role="region" aria-label="{{ $tableLabel }}" tabindex="0">
-        <table class="data-table account-transactions">
+        <table class="data-table account-transactions account-mobile-table">
             <caption class="sr-only">{{ $tableLabel }}</caption>
             <thead>
                 <tr>
@@ -35,15 +35,15 @@
                     @endphp
                     <tr>
                         <th scope="row">{{ str($row->transaction_type)->headline() }}</th>
-                        <td>@if($date)<time datetime="{{ $date->toDateString() }}">{{ $date->format('d M Y') }}</time>@else — @endif</td>
-                        <td>{{ $row->amount !== null ? 'JOD '.$row->amount : '—' }}</td>
-                        <td><span class="record-summary__status {{ $statusClass }}">{{ str($row->status)->headline() }}</span></td>
-                        <td class="account-transactions__reference">{{ $row->reference }}</td>
+                        <td data-label="Date">@if($date)<time datetime="{{ $date->toDateString() }}">{{ $date->format('d M Y') }}</time>@else — @endif</td>
+                        <td data-label="Amount">{{ $row->amount !== null ? 'JOD '.$row->amount : '—' }}</td>
+                        <td data-label="Status"><span class="record-summary__status {{ $statusClass }}">{{ str($row->status)->headline() }}</span></td>
+                        <td data-label="Reference" class="account-transactions__reference account-mobile-table__wide">{{ $row->reference }}</td>
                         @if($objections)
-                            <td class="account-transactions__reference">{{ $row->reason ?: '—' }}</td>
-                            <td class="account-transactions__reference">{{ $row->admin_response ?: '—' }}</td>
+                            <td data-label="Objection reason" class="account-transactions__reference account-mobile-table__wide">{{ $row->reason ?: '—' }}</td>
+                            <td data-label="Admin response" class="account-transactions__reference account-mobile-table__wide">{{ $row->admin_response ?: '—' }}</td>
                         @endif
-                        <td>
+                        <td class="account-mobile-table__action" data-label="{{ $objections ? 'Booking' : 'Invoice' }}">
                             @if($objections && $row->booking)
                                 <a class="btn secondary" href="{{ route('checkout', $row->booking) }}">View booking</a>
                             @elseif(!$objections && $order?->invoice_number)
